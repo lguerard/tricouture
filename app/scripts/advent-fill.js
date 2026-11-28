@@ -208,7 +208,6 @@ try {
 				if (found.pattern) {
 					set.pattern_id = found.pattern.id;
 					notes.push(`patron « ${found.pattern.title} »`);
-					if (found.pattern.is_shared) problems.push(`jour ${dayNo} : « ${found.pattern.title} » est partagé, elle peut déjà le voir.`);
 				} else problems.push(`jour ${dayNo} : ${found.error} ; patron laissé tel quel.`);
 			}
 		}
