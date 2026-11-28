@@ -319,6 +319,14 @@ docker compose exec -T app node scripts/advent-fill.js elle@exemple.fr --apply <
 Les patrons sont retrouvés par leur titre dans la bibliothèque du lutin ; les
 portes déjà ouvertes ne sont jamais modifiées.
 
+Pour vérifier que tout est prêt (réglages du 1er décembre, code et indice de
+chaque porte, fichiers des patrons présents sur le disque, laine), sans rien
+modifier :
+
+```bash
+docker compose exec -T app node scripts/advent-check.js elle@exemple.fr
+```
+
 ## Application Android
 
 L'app est une **application native** (Kotlin, Jetpack Compose, dossier
