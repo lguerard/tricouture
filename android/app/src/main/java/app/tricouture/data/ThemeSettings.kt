@@ -47,7 +47,8 @@ fun Context.themeSettings(): Flow<ThemeSettings> = dataStore.data.map { prefs ->
     )
 }
 
-suspend fun Context.saveThemeSettings(settings: ThemeSettings) {
+// NonCancellable : quitter l'écran des réglages pendant l'écriture ne doit pas la perdre.
+suspend fun Context.saveThemeSettings(settings: ThemeSettings) = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
     dataStore.edit { prefs ->
         prefs[THEME_MODE_KEY] = settings.mode.name
         prefs[COLOR_SOURCE_KEY] = settings.color.name

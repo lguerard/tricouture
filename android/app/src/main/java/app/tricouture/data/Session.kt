@@ -8,12 +8,14 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -75,24 +77,31 @@ object Session {
 
     suspend fun login(server: String, email: String, password: String) {
         val clean = normalize(server)
-        val token = kit.login(clean, email.trim(), password)
-        _server.value = clean
-        _token.value = token
-        store.edit {
-            it[SERVER_KEY] = clean
-            it[TOKEN_KEY] = token
-        }
+        signIn(clean, kit.login(clean, email.trim(), password))
     }
 
     suspend fun register(server: String, email: String, name: String, password: String) {
         val clean = normalize(server)
-        val token = kit.register(clean, email.trim(), name.trim(), password)
-        _server.value = clean
-        _token.value = token
-        store.edit {
-            it[SERVER_KEY] = clean
-            it[TOKEN_KEY] = token
+        signIn(clean, kit.register(clean, email.trim(), name.trim(), password))
+    }
+
+    /**
+     * Enregistre la session sur le téléphone, puis seulement l'annonce aux
+     * écrans. Dans l'autre ordre, l'accueil remplaçait l'écran de connexion
+     * avant la fin de l'écriture, ce qui annulait celle-ci (la tâche vivait
+     * dans l'écran de connexion) : connectée tant que l'appli restait ouverte,
+     * déconnectée dès qu'elle était fermée. NonCancellable : l'écriture va au
+     * bout quoi qu'il arrive à l'écran qui l'a demandée.
+     */
+    private suspend fun signIn(server: String, token: String) {
+        withContext(NonCancellable) {
+            store.edit {
+                it[SERVER_KEY] = server
+                it[TOKEN_KEY] = token
+            }
         }
+        _server.value = server
+        _token.value = token
     }
 
     suspend fun logout() {
