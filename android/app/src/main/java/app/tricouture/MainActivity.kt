@@ -24,6 +24,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.tricouture.data.Session
+import app.tricouture.data.bool
 import app.tricouture.data.ThemeSettings
 import app.tricouture.data.themeSettings
 import app.tricouture.data.tr
@@ -133,6 +134,17 @@ class MainActivity : ComponentActivity() {
                 checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
             ) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             app.tricouture.data.Reminders.syncAdvent(applicationContext, notify)
+        }
+        // Le lutin : prévenu quand une porte de son calendrier est ouverte.
+        val lutin = advent?.bool("owner") == true
+        LaunchedEffect(lutin) {
+            if (advent == null) return@LaunchedEffect
+            if (lutin) {
+                if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                app.tricouture.data.AdventWatch.start(applicationContext)
+            } else app.tricouture.data.AdventWatch.stop(applicationContext)
         }
         LaunchedEffect(sharedText) {
             val text = sharedText ?: return@LaunchedEffect

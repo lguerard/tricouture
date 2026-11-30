@@ -72,6 +72,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.datastore.preferences)
     implementation(libs.coroutines.android)
+    implementation(libs.work.runtime)
     implementation(libs.mlkit.barcode)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
