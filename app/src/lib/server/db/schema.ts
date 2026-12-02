@@ -685,6 +685,9 @@ export const adventDays = pgTable(
 		// Where the yarn is hidden: shown once the door's date has come.
 		hint: text('hint'),
 		hintPhotoPath: text('hint_photo_path'),
+		// The answer to the hint (where the lutin actually hid the yarn), for
+		// the lutin's own memory. Never sent to the recipient.
+		hidingPlace: text('hiding_place'),
 		// Kept readable on purpose: the lutin needs to see it again. Never sent
 		// to the recipient (see $lib/server/advent.ts).
 		code: varchar('code', { length: 80 }),

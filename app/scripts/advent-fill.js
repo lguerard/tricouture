@@ -21,6 +21,7 @@
 //     { "day": 1, "title": "…", "isMain": true,
 //       "pattern": ["Titre exact", "autre titre possible"],   // or a single string
 //       "code": "flocon", "hint": "…", "message": "…", "notifyTime": "07:30",
+//       "hidingPlace": "machine à laver",   // the answer, for the lutin only
 //       "yarns": [{ "brand": "DROPS", "name": "Lima", "colorway": "bleu marine 9016",
 //                   "colorHex": "#2f2c7e", "skeins": 4, "gramsPerSkein": 50,
 //                   "metersPerSkein": 100, "weightCategory": "DK", "fiber": "…" }] }
@@ -174,12 +175,22 @@ try {
 			continue;
 		}
 		const current = byDay.get(dayNo);
-		if (current?.opened_at) {
-			problems.push(`jour ${dayNo} : porte déjà ouverte, laissée telle quelle.`);
-			continue;
-		}
 		const set = {};
 		const notes = [];
+		// The hiding place is the lutin's own note: it may change even on an
+		// open door. With no hint in the file, show the current one beside it,
+		// so a mismatch is easy to spot.
+		if ('hidingPlace' in raw) {
+			set.hiding_place = String(raw.hidingPlace ?? '').trim().slice(0, 300) || null;
+			const hint = 'hint' in raw ? null : current?.hint;
+			notes.push(`📍 ${set.hiding_place ?? '(vidée)'}${hint ? ` ← « ${hint} »` : ''}`);
+		}
+		if (current?.opened_at) {
+			if (set.hiding_place !== undefined) {
+				plans.push({ day: dayNo, set: { hiding_place: set.hiding_place }, notes: [...notes, 'porte ouverte : seule la cachette change'] });
+			} else problems.push(`jour ${dayNo} : porte déjà ouverte, laissée telle quelle.`);
+			continue;
+		}
 		if ('title' in raw) set.title = String(raw.title ?? '').trim().slice(0, 160) || null;
 		if ('isMain' in raw) set.is_main = !!raw.isMain;
 		if ('hint' in raw) set.hint = String(raw.hint ?? '').trim().slice(0, 4000) || null;

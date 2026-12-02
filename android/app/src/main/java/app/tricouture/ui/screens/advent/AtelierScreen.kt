@@ -210,10 +210,38 @@ private fun DayCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = if (ready) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )
+                // La réponse à l'indice, d'un coup d'œil (jamais envoyée à la personne).
+                Text(
+                    "📍 " + (row.str("hidingPlace") ?: tr("advent.ws.noHidingPlace")),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontStyle = if (row.str("hidingPlace") == null) androidx.compose.ui.text.font.FontStyle.Italic else null,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
         }
-        if (expanded) DayEditor(page, cal, d, day, row, toast)
+        if (expanded) {
+            HidingPlace(page, cal, day, row, toast)
+            DayEditor(page, cal, d, day, row, toast)
+        }
+    }
+}
+
+/** La cachette : un champ à part, enregistré seul (même porte ouverte), vite changé. */
+@Composable
+private fun HidingPlace(page: PageModel, cal: JsonObject, day: Int, row: JsonObject, toast: (String) -> Unit) {
+    var place by remember(row.str("hidingPlace")) { mutableStateOf(row.str("hidingPlace").orEmpty()) }
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(place, { place = it }, label = { Text(tr("advent.ws.hidingPlace")) },
+                placeholder = { Text(tr("advent.ws.hidingPlacePh")) }, singleLine = true, modifier = Modifier.weight(1f))
+            FilledTonalButton(onClick = {
+                page.submit(action = "saveHidingPlace", fields = listOf(
+                    "calendarId" to cal.str("id").orEmpty(), "day" to day.toString(), "hidingPlace" to place,
+                ), onError = toast) { if (it.ok) toast(t("app.saved")) }
+            }) { Text(tr("advent.ws.hidingPlaceSave")) }
+        }
+        Text(tr("advent.ws.hidingPlaceHelp"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
