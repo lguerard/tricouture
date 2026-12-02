@@ -139,6 +139,21 @@ export const actions: Actions = {
 		return { ok: true };
 	},
 
+	// The answer to a door's hint, kept for the lutin alone: one field, saved
+	// on its own (even once the door is open), so it is quick to change.
+	saveHidingPlace: async ({ locals, request }) => {
+		const form = await request.formData();
+		const cal = await ownedCalendar(locals.user!.id, str(form, 'calendarId', 40));
+		if (!cal) return fail(404, { error: t(locals.locale, 'advent.err.missing') });
+		const dayNo = parseInt(str(form, 'day', 2), 10);
+		if (!(dayNo >= 1 && dayNo <= ADVENT_DAYS)) return fail(400, { error: t(locals.locale, 'advent.err.invalid') });
+		await db
+			.update(adventDays)
+			.set({ hidingPlace: str(form, 'hidingPlace', 300) || null })
+			.where(and(eq(adventDays.calendarId, cal.id), eq(adventDays.day, dayNo)));
+		return { ok: true, day: dayNo };
+	},
+
 	saveDay: async ({ locals, request }) => {
 		const uid = locals.user!.id;
 		const form = await request.formData();

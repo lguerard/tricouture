@@ -78,6 +78,7 @@ try {
 	// --- Doors ---
 	if (days.length !== ADVENT_DAYS) errors.push(`${days.length} portes au lieu de ${ADVENT_DAYS}.`);
 	const codes = new Map();
+	const noPlace = [];
 	let skeins = 0;
 	for (const d of days) {
 		const line = [];
@@ -90,6 +91,8 @@ try {
 			line.push(`code ${d.code}`);
 		}
 		if (!d.hint && !d.hint_photo_path) problems.push('pas d’indice');
+		if (d.hiding_place) line.push(`📍 ${d.hiding_place}`);
+		else if (!d.opened_at) noPlace.push(d.day);
 		if (d.hint_photo_path && !onDisk(d.hint_photo_path)) problems.push('la photo d’indice manque sur le disque');
 		if (d.pattern_id) {
 			const p = (await sql`SELECT id, title, owner_id, cover_path FROM patterns WHERE id = ${d.pattern_id}`)[0];
@@ -115,6 +118,7 @@ try {
 		say(`${problems.length ? '✗' : '✓'} ${String(d.day).padStart(2)} · ${d.title ?? '(sans titre)'} — ${line.join(' · ')}`);
 		for (const pb of problems) errors.push(`porte ${d.day} : ${pb}.`);
 	}
+	if (noPlace.length) warnings.push(`cachette pas notée dans l’atelier pour la porte ${noPlace.join(', ')} (facultatif, pour t’en souvenir).`);
 	say('');
 	say(`Laine : ${skeins} pelote${skeins > 1 ? 's' : ''} au total, ajoutées à son stock porte après porte.`);
 	const early = days.filter((d) => d.opened_at && new Date(d.opened_at) < new Date(Date.UTC(cal.year, 10, 30, 23, 0)));

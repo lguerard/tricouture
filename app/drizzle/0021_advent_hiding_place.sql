@@ -1,0 +1,1 @@
+ALTER TABLE "advent_days" ADD COLUMN "hiding_place" text;

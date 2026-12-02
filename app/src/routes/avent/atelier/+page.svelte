@@ -236,8 +236,19 @@
 					{#if d.openedAt}<span class="badge open">🔓 {fmt(d.openedAt)}</span>
 					{:else if iss.length}<span class="badge warn">{iss.length} ⚠</span>
 					{:else}<span class="badge ok">✓</span>{/if}
+					<span class="hp" class:none={!d.hidingPlace}>📍 {d.hidingPlace || t(locale, 'advent.ws.noHidingPlace')}</span>
 				</summary>
 				{#if iss.length}<ul class="issues">{#each iss as i}<li>{i}</li>{/each}</ul>{/if}
+				<form class="hiding" method="POST" action="?/saveHidingPlace" use:enhance={withFeedback({ success: 'toast.saved', inner: () => async ({ update }) => update({ reset: false }) })}>
+					<input type="hidden" name="calendarId" value={data.calendar.id} />
+					<input type="hidden" name="day" value={d.day} />
+					<label for="hp{d.day}">{t(locale, 'advent.ws.hidingPlace')}</label>
+					<div class="hiding-row">
+						<input id="hp{d.day}" name="hidingPlace" value={d.hidingPlace ?? ''} maxlength="300" autocomplete="off" placeholder={t(locale, 'advent.ws.hidingPlacePh')} />
+						<button type="submit">{t(locale, 'advent.ws.hidingPlaceSave')}</button>
+					</div>
+					<span class="muted small">{t(locale, 'advent.ws.hidingPlaceHelp')}</span>
+				</form>
 				<form method="POST" action="?/saveDay" enctype="multipart/form-data" use:enhance={withFeedback({ success: 'toast.saved', inner: () => async ({ update }) => update({ reset: false }) })}>
 					<input type="hidden" name="calendarId" value={data.calendar.id} />
 					<input type="hidden" name="day" value={d.day} />
@@ -410,4 +421,35 @@
 	.add-todo summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 	.add-todo form { margin-top: 0.6rem; }
 	.add-todo textarea { font-family: ui-monospace, monospace; font-size: 0.85rem; }
+	.hp {
+		flex-basis: 100%;
+		margin-left: 2.4rem;
+		font-size: 0.85rem;
+		font-weight: 400;
+		color: var(--text, inherit);
+		opacity: 0.85;
+	}
+	.hp.none {
+		font-style: italic;
+		opacity: 0.55;
+	}
+	.hiding {
+		display: grid;
+		gap: 0.3rem;
+		margin: 0.6rem 0 1rem;
+		padding: 0.7rem 0.8rem;
+		border-radius: 10px;
+		background: color-mix(in srgb, var(--accent, #7c4d8b) 8%, transparent);
+	}
+	.hiding label {
+		font-weight: 600;
+	}
+	.hiding-row {
+		display: flex;
+		gap: 0.5rem;
+	}
+	.hiding-row input {
+		flex: 1;
+		min-width: 0;
+	}
 </style>
