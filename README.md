@@ -1,5 +1,7 @@
 # 🪡 Tricouture
 
+*Français · [English](README.en.md)*
+
 Application web **auto-hébergée** pour gérer ses patrons de **couture, tricot
 et crochet**, son stock de matières, ses projets (avec tableau Kanban), et bien
 plus — le tout dopé par de l'**IA locale** (GPU) et accompagné d'une **app
@@ -26,6 +28,7 @@ Android**.
 12. [Développement](#développement)
 13. [Versions et releases](#versions-et-releases)
 14. [Feuille de route](#feuille-de-route)
+15. [Licence](#licence)
 
 ---
 
@@ -429,3 +432,10 @@ Chaque **push sur `main`** déclenche le workflow *Release* :
 - ✅ Mood boards (palette de couleurs automatique), photos de projets, galerie
 - ✅ Écussons brodés : image ou texte → fichier .pes pour la Brother Skitch PP1 (Artspira), calculé dans le navigateur, avec bibliothèque de tous les écussons créés ou importés (.pes faits ailleurs)
 - ⏳ Plugins natifs (code-barres, push)
+
+---
+
+## Licence
+
+[MIT](LICENSE). L'icône garde sa propre licence (Noto Emoji, Apache 2.0,
+voir [Application Android](#application-android)).
