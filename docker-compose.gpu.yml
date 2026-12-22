@@ -71,6 +71,7 @@ services:
   # large-v3-turbo in int8_float16) while the voice counter is in use.
   # First request downloads the model (~1.6 GB) into the whisper-cache volume.
   whisper:
+    image: ghcr.io/lguerard/tricouture-whisper:${TRICOUTURE_VERSION:-latest}
     build: ./services/whisper
     restart: unless-stopped
     environment:
