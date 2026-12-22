@@ -500,8 +500,14 @@ Automatise via une tâche `cron` quotidienne pointant vers un script qui exécut
 ```bash
 cd tricouture
 git pull
-docker compose up -d --build          # (+ -f docker-compose.gpu.yml si tu utilises l'IA)
+docker compose pull app               # (+ whisper et -f docker-compose.gpu.yml si tu utilises l'IA)
+docker compose up -d
 ```
+
+Les images sont publiées sur GitHub (`ghcr.io/lguerard/tricouture-app` et
+`tricouture-whisper`) à chaque fusion dans `main` : rien n'est construit chez
+toi. `git pull` reste nécessaire quand un fichier compose change. Pour
+construire à partir du code : `docker compose up -d --build`.
 
 Les migrations de base s'appliquent automatiquement au redémarrage du conteneur `app`.
 

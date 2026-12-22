@@ -1,5 +1,9 @@
 services:
   app:
+    # Published on every merge into main (.github/workflows/release.yml).
+    # `docker compose pull` downloads it, `--build` builds it from the code;
+    # TRICOUTURE_VERSION pins one version.
+    image: ghcr.io/lguerard/tricouture-app:${TRICOUTURE_VERSION:-latest}
     build: ./app
     restart: unless-stopped
     depends_on:
