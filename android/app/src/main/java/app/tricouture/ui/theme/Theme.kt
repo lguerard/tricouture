@@ -7,6 +7,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.TextStyle
+import app.tricouture.R
 import app.tricouture.data.ColorSource
 import app.tricouture.data.ThemeMode
 import app.tricouture.data.ThemeSettings
@@ -97,6 +103,26 @@ fun ThemeSettings.isDark(): Boolean = when (mode) {
     ThemeMode.SYSTEM -> isSystemInDarkTheme()
 }
 
+private val Instrument = FontFamily(
+    Font(R.font.instrument_sans_400, FontWeight.Normal),
+    Font(R.font.instrument_sans_600, FontWeight.SemiBold),
+    Font(R.font.instrument_sans_700, FontWeight.Bold),
+)
+private val Gloock = FontFamily(Font(R.font.gloock_400, FontWeight.Normal))
+
+/** Les polices du site : Gloock pour les grands titres et le compteur, Instrument Sans pour le reste. */
+private val Typographie = Typography().run {
+    fun TextStyle.titre() = copy(fontFamily = Gloock, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None)
+    fun TextStyle.texte() = copy(fontFamily = Instrument)
+    copy(
+        displayLarge.titre(), displayMedium.titre(), displaySmall.titre(),
+        headlineLarge.titre(), headlineMedium.titre(), headlineSmall.titre(),
+        titleLarge.texte(), titleMedium.texte(), titleSmall.texte(),
+        bodyLarge.texte(), bodyMedium.texte(), bodySmall.texte(),
+        labelLarge.texte(), labelMedium.texte(), labelSmall.texte(),
+    )
+}
+
 @Composable
 fun TricoutureTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable () -> Unit) {
     val dark = settings.isDark()
@@ -108,6 +134,6 @@ fun TricoutureTheme(settings: ThemeSettings = ThemeSettings(), content: @Composa
         else -> tricoutureColorScheme(dark)
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalStatusColors provides if (dark) DarkStatus else LightStatus) {
-        MaterialTheme(colorScheme = colors, typography = Typography(), content = content)
+        MaterialTheme(colorScheme = colors, typography = Typographie, content = content)
     }
 }

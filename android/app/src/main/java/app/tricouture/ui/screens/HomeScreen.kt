@@ -1,6 +1,5 @@
 package app.tricouture.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -20,6 +19,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.sp
 import app.tricouture.data.*
 import app.tricouture.ui.LocalNav
@@ -31,9 +35,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Accueil : le projet en cours dans un grand bloc (gros bouton +1, mode
- * focus), des tuiles (Avent, stock, échéance, assistant), puis les projets
- * et patrons récents.
+ * Accueil : le décor du site avec le projet en cours et ses rangs (Ouvrage),
+ * des tuiles (Avent, stock, échéance, assistant), puis les projets et patrons
+ * récents.
  */
 @Composable
 fun HomeScreen() {
@@ -42,39 +46,19 @@ fun HomeScreen() {
     val toast = rememberToast()
     val ai by Session.ai.collectAsState()
     val advent by Session.advent.collectAsState()
-    val locale by Session.locale.collectAsState()
-    val cs = MaterialTheme.colorScheme
     Scaffold(snackbarHost = { SnackbarHost(LocalSnackbar.current) }) { padding ->
-        PageBody(page, Modifier.padding(padding)) { d ->
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.forLanguageTag(locale)))
-                                .replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.titleSmall, color = cs.onSurfaceVariant,
-                        )
-                        Text(tr("dash.hello", "name" to d.obj("user")?.str("displayName").orEmpty()),
-                            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (ai) FilledIconButton(
-                        onClick = { nav.navigate("assistant?kind=&id=&title=&q=") },
-                        modifier = Modifier.size(48.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = cs.inversePrimary, contentColor = cs.onPrimaryContainer),
-                    ) { Icon(Icons.Default.AutoAwesome, tr("nav.assistant")) }
-                    IconButton(onClick = { nav.navigate(Routes.SETTINGS) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Settings, tr("app.settings"))
-                    }
-                }
-
-                val resume = d.obj("resume")
-                if (resume != null) ResumeHero(page, resume, toast)
-                else EmptyHero(onNew = { nav.navigate("projects/new?pattern=") }, onPatterns = { nav.navigate(Routes.PATTERNS) })
-
+        // Le décor monte derrière la barre d'état.
+        PageBody(page, Modifier.padding(bottom = padding.calculateBottomPadding())) { d ->
+            val scroll = rememberScrollState()
+            val haut = padding.calculateTopPadding()
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Sur un petit écran, la barre d'action reste au-dessus de la navigation.
+            val decor = (HERO + haut).coerceAtMost(maxHeight + 24.dp).coerceAtLeast(440.dp + haut)
+            val bas = with(LocalDensity.current) { (decor - haut).roundToPx() }
+            val passe by remember(bas) { derivedStateOf { scroll.value > bas } }
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                Hero(page, d, ai, haut, decor, toast)
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Tiles(d, advent, ai)
 
                 val recent = d.objs("recentProjects")
@@ -102,6 +86,10 @@ fun HomeScreen() {
                     }
                 }
                 Spacer(Modifier.height(16.dp))
+                }
+            }
+            // Une fois le décor passé, l'heure et la batterie restent lisibles.
+            if (passe) Box(Modifier.fillMaxWidth().height(haut).background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f)))
             }
         }
     }
@@ -115,20 +103,27 @@ private fun SectionHeader(title: String, action: String, onAction: () -> Unit) {
     }
 }
 
-/** Le projet en cours : rang, progression ondulée, gros +1 festonné. */
+/** Hauteur du décor, sans la barre d'état. */
+private val HERO = 584.dp
+
+/** L'ouvrage bord à bord, le compteur en grand, et l'action du moment en bas. */
 @Composable
-private fun ResumeHero(page: PageModel, r: JsonObject, toast: (String) -> Unit) {
+private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, hauteur: Dp, toast: (String) -> Unit) {
     val nav = LocalNav.current
-    val hero = heroColors()
-    val id = r.str("id")
-    val row = r.int("currentRow") ?: 0
-    val total = r.int("totalRows")?.takeIf { it > 0 }
+    val cs = MaterialTheme.colorScheme
+    val locale by Session.locale.collectAsState()
+    val r = d.obj("resume")
+    val id = r?.str("id")
+    val row = r?.int("currentRow") ?: 0
+    val total = r?.int("totalRows")?.takeIf { it > 0 }
+    val pct = r?.int("progressPct") ?: 0
     // La couture ne se compte pas en rangs : on montre l'avancement.
-    val sewing = r.str("craft") == "couture"
+    val sewing = r?.str("craft") == "couture"
+    val done = !sewing && total != null && row >= total
     fun step(delta: Int) {
         // Affichage immédiat, le site confirme ensuite.
-        page.patch { d ->
-            d.obj("resume")?.let { pr ->
+        page.patch { data ->
+            data.obj("resume")?.let { pr ->
                 val n = ((pr.int("currentRow") ?: 0) + delta).coerceAtLeast(0)
                 pr.addProperty("currentRow", n)
                 val t = pr.int("totalRows")
@@ -137,70 +132,84 @@ private fun ResumeHero(page: PageModel, r: JsonObject, toast: (String) -> Unit) 
         }
         page.submit(path = "/projects/$id", action = "row", fields = listOf("delta" to delta.toString()), onError = toast)
     }
-    Surface(
-        onClick = { nav.navigate("project/$id") },
-        shape = RoundedCornerShape(36.dp),
-        color = hero.container,
-        contentColor = hero.content,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Box(Modifier.fillMaxWidth().height(hauteur)) {
+        Ouvrage(
+            r?.str("craft"), row, total, pct, d.strs("yarnColors"), vide = r == null, fondu = cs.background,
+            // Le compteur tient sur 200 dp ; l'aiguille est au tiers du décor.
+            descente = (haut + 224.dp - hauteur * 0.35f).coerceAtLeast(0.dp),
+            modifier = Modifier.fillMaxSize(),
+        )
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = haut + 4.dp, bottom = 40.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Pill(tr("dash.resume"), container = hero.accent, content = hero.onAccent)
-                Spacer(Modifier.weight(1f))
-                if (!sewing) TextButton(onClick = { nav.navigate("project/$id/focus") },
-                    colors = ButtonDefaults.textButtonColors(contentColor = hero.content)) {
-                    Text(tr("app.focus.open"), fontWeight = FontWeight.Bold)
-                }
-            }
-            Text(r.str("title").orEmpty(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
-            WavyProgress(((r.int("progressPct") ?: 0) / 100f), color = hero.accent, trackColor = hero.raised)
-            if (sewing) Column {
-                Text("${r.int("progressPct") ?: 0}%", fontSize = 88.sp, lineHeight = 84.sp, fontWeight = FontWeight.Black)
-                Text(tr("dash.sewProgress"), style = MaterialTheme.typography.titleSmall, color = hero.muted)
-            } else Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Text("$row", fontSize = 88.sp, lineHeight = 84.sp, fontWeight = FontWeight.Black)
+                    Text(tr("dash.hello", "name" to d.obj("user")?.str("displayName").orEmpty()),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        if (total != null) tr("app.focus.ofRows", "total" to total) else tr("app.focus.rows"),
-                        style = MaterialTheme.typography.titleSmall, color = hero.muted,
+                        LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.forLanguageTag(locale))),
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedIconButton(
-                        onClick = { step(-1) }, enabled = row > 0,
-                        border = BorderStroke(1.5.dp, hero.outline),
-                        colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = hero.content),
-                        modifier = Modifier.size(52.dp),
-                    ) { Icon(Icons.Default.Remove, tr("app.focus.removeRow")) }
-                    Surface(
-                        onClick = { step(1) },
-                        shape = remember { CookieShape() },
-                        color = hero.accent, contentColor = hero.onAccent,
-                        modifier = Modifier.size(112.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) { Text("+1", fontSize = 28.sp, fontWeight = FontWeight.Black) }
+                if (ai) IconButton(onClick = { nav.navigate("assistant?kind=&id=&title=&q=") }) {
+                    Icon(Icons.Default.AutoAwesome, tr("nav.assistant"))
+                }
+                IconButton(onClick = { nav.navigate(Routes.SETTINGS) }) { Icon(Icons.Default.Settings, tr("app.settings")) }
+            }
+            if (r == null) {
+                Text(tr("dash.none"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineLarge)
+                Text(tr("app.home.emptyHint"), Modifier.padding(top = 8.dp).widthIn(max = 420.dp), style = MaterialTheme.typography.bodyLarge)
+            } else Column(Modifier.fillMaxWidth().clickable { nav.navigate("project/$id") }) {
+                Text(r.str("title").orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(if (sewing) "$pct%" else "$row", style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = 88.sp, lineHeight = 88.sp, letterSpacing = (-0.02).em), maxLines = 1)
+                    Column(Modifier.padding(bottom = 10.dp)) {
+                        Text(
+                            if (sewing) tr("dash.sewProgress") else if (total != null) tr("dash.rowsOf", "total" to total) else tr("dash.rows"),
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                        )
+                        if (done) Text(tr("dash.pieceDone"), style = MaterialTheme.typography.bodyLarge)
+                        else if (!sewing && total != null) Text(tr("dash.rowsLeft", "n" to total - row, "pct" to pct),
+                            style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun EmptyHero(onNew: () -> Unit, onPatterns: () -> Unit) {
-    val hero = heroColors()
-    Surface(shape = RoundedCornerShape(36.dp), color = hero.container, contentColor = hero.content, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(tr("dash.none"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-            Text(tr("app.home.emptyHint"), style = MaterialTheme.typography.bodyLarge, color = hero.muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onNew, colors = ButtonDefaults.buttonColors(containerColor = hero.accent, contentColor = hero.onAccent),
-                    modifier = Modifier.height(52.dp)) { Text(tr("dash.create"), fontWeight = FontWeight.ExtraBold) }
-                OutlinedButton(onClick = onPatterns, border = BorderStroke(1.5.dp, hero.outline),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = hero.content),
-                    modifier = Modifier.height(52.dp)) { Text(tr("nav.patterns"), fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.weight(1f))
+            Surface(
+                Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth(),
+                shape = CircleShape, color = cs.surfaceContainerLow, shadowElevation = 8.dp,
+            ) {
+                Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val cote = ButtonDefaults.filledTonalButtonColors(containerColor = cs.surfaceContainerHighest, contentColor = cs.onSurface)
+                    @Composable
+                    fun RowScope.principal(texte: String, onClick: () -> Unit) = Button(
+                        onClick, Modifier.weight(1f).height(56.dp), contentPadding = PaddingValues(horizontal = 12.dp),
+                    ) { Text(texte, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    @Composable
+                    fun secondaire(texte: String, onClick: () -> Unit) = FilledTonalButton(
+                        onClick, Modifier.height(56.dp), colors = cote, contentPadding = PaddingValues(horizontal = 18.dp),
+                    ) { Text(texte, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                    when {
+                        r == null -> {
+                            principal(tr("dash.create")) { nav.navigate("projects/new?pattern=") }
+                            secondaire(tr("nav.patterns")) { nav.navigate(Routes.PATTERNS) }
+                        }
+                        sewing -> principal(tr("dash.open")) { nav.navigate("project/$id") }
+                        else -> {
+                            FilledTonalIconButton(
+                                onClick = { step(-1) }, enabled = row > 0, modifier = Modifier.size(56.dp),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = cs.surfaceContainerHighest, contentColor = cs.onSurface),
+                            ) { Icon(Icons.Default.Remove, tr("app.focus.removeRow")) }
+                            if (done) principal(tr("dash.open")) { nav.navigate("project/$id") }
+                            else {
+                                principal("+ " + tr("dash.oneRow")) { step(1) }
+                                secondaire(tr("app.focus.open")) { nav.navigate("project/$id/focus") }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -257,7 +266,7 @@ private fun Tiles(d: JsonObject, advent: JsonObject?, ai: Boolean) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val late = (daysFromToday(deadline.str("deadline")) ?: 1) < 0
                     Text(formatDeadline(deadline.str("deadline")), style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold, color = if (late) cs.error else cs.onSurfaceVariant, maxLines = 1)
+                        fontWeight = FontWeight.Bold, color = if (late) cs.error else cs.onSurfaceVariant, maxLines = 2)
                 }
             }
         } else {

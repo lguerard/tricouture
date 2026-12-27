@@ -1,0 +1,219 @@
+package app.tricouture.ui.components
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import app.tricouture.R
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/*
+ * L'ouvrage du site (app/src/lib/components/Ouvrage.svelte), dessiné par
+ * l'appli dans le même repère de 1600 × 600 : le tricot pend à l'aiguille et
+ * gagne un rang à chaque tour compté, ou une couture traverse le tissu.
+ */
+
+private const val L = 1600f
+private const val H = 600f
+private const val MAILLE = 18
+private const val RANG = 15
+private const val COLONNES = 89
+private const val VISIBLES = 27          // rangs qui tiennent sous l'aiguille
+private const val MOTIF = 28             // le jacquard se répète
+
+/** Points, étoile nordique, vague : la couleur (0 à 3) de la maille [c] au rang [rang]. */
+internal fun couleurMaille(rang: Int, c: Int): Int {
+    val r = Math.floorMod(rang, MOTIF)
+    if (r == 1 || r == 19) return if (c % 4 == 0) 2 else 0
+    if (r in 3..17) {
+        val a = abs(c % 16 - 8)
+        val b = abs(r - 10)
+        val grand = max(a, b)
+        val petit = min(a, b)
+        if ((grand <= 7 && petit > 0 && petit < grand && grand + petit <= 8) || grand == 0) return 1
+        return if ((a == 8 && b < 2) || (a == 7 && b == 0)) 2 else 0
+    }
+    if (r in 21..26) {
+        val z = abs(c % 8 - 4)
+        return if (r - 21 == z) 3 else if (r - 22 == z) 1 else 0
+    }
+    return 0
+}
+
+/** Un rang de tricot : un tracé par couleur. */
+private fun traces(rang: Int): List<Path> {
+    val p = List(4) { Path() }
+    for (c in 0 until COLONNES) {
+        val x = (c * MAILLE - 1).toFloat()
+        p[couleurMaille(rang, c)].apply {
+            moveTo(x, 0f); relativeQuadraticBezierTo(9f, 4f, 9f, 22f); relativeQuadraticBezierTo(-9f, -5f, -9f, -22f); close()
+            moveTo(x + 18, 0f); relativeQuadraticBezierTo(-9f, 4f, -9f, 22f); relativeQuadraticBezierTo(9f, -5f, 9f, -22f); close()
+        }
+    }
+    return p
+}
+
+private fun couleur(hex: String): Color? =
+    hex.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }?.let { Color(0xFF000000 or it.drop(1).toLong(16)) }
+
+private fun Color.claire() = 0.299f * red + 0.587f * green + 0.114f * blue > 150 / 255f
+private fun Color.foncee(f: Float) = Color(red * f, green * f, blue * f)
+
+private fun DrawScope.scene(descente: Float, dessiner: DrawScope.() -> Unit) {
+    val s = max(size.width / L, size.height / H)
+    withTransform({
+        translate((size.width - L * s) / 2, size.height - H * s + descente)
+        scale(s, s, Offset.Zero)
+    }, dessiner)
+}
+
+private val PLIS = arrayOf(
+    0f to Color.Black.copy(alpha = .22f), .12f to Color.Transparent, .3f to Color.Black.copy(alpha = .12f),
+    .44f to Color.White.copy(alpha = .14f), .56f to Color.Black.copy(alpha = .02f), .7f to Color.Black.copy(alpha = .14f),
+    .84f to Color.White.copy(alpha = .1f), 1f to Color.Black.copy(alpha = .2f),
+)
+private val BOIS = arrayOf(0f to Color(0xFFF6D9A6), .4f to Color(0xFFD7A35C), 1f to Color(0xFF8F5C26))
+private const val TISSU = "M0 226c200-14 420 12 800 0s560-10 800 2v412H0z"
+
+/**
+ * @param laines couleurs des laines du projet ; celles du thème complètent.
+ * @param descente baisse l'aiguille d'autant, pour laisser la place au texte.
+ * @param fondu ce que le bas du décor rejoint en se fondant.
+ */
+@Composable
+fun Ouvrage(
+    metier: String?, rang: Int, total: Int?, pct: Int, laines: List<String>, vide: Boolean, fondu: Color,
+    descente: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sombre = cs.background.luminance() < 0.5f
+    val couture = metier == "couture"
+    val fini = !couture && total != null && rang >= total
+    // Lumière dorée quand les derniers rangs arrivent.
+    val doree = if (vide) 0f else if (fini || pct >= 100) 1f else max(0f, (pct - 70) / 45f)
+    val base = if (sombre) Color(0xFF0D090F) else Color.White
+    val haut = lerp(lerp(base, cs.primary, if (sombre) .12f else .13f), lerp(cs.background, Color(0xFFF3C98F), .45f), doree * .55f)
+    val bas = lerp(lerp(base, cs.primary, .34f), lerp(cs.background, Color(0xFFE8A552), .7f), doree * .55f)
+    val soleil = if (sombre) Color(0xFFC9925A) else Color(0xFFFFE9C4)
+    val fil = cs.primary.foncee(if (sombre) .66f else .88f)
+    val palette = remember(laines, fil) {
+        val a = laines.mapNotNull(::couleur)
+        listOf(
+            a.getOrNull(0) ?: fil,
+            a.getOrNull(1) ?: if (a.isNotEmpty() && a[0].claire()) fil else Color(0xFFF8ECD8),
+            a.getOrNull(2) ?: Color(0xFFE6A53B), a.getOrNull(3) ?: Color(0xFF2F8C86),
+        )
+    }
+    val platre = ImageBitmap.imageResource(R.drawable.img_platre)
+    val fenetre = ImageBitmap.imageResource(R.drawable.img_fenetre)
+    val motif = remember { arrayOfNulls<List<Path>>(MOTIF) }
+    val tissu = remember { PathParser().parsePathString(TISSU).toPath() }
+    val doux = CubicBezierEasing(.3f, 0f, .2f, 1f)
+    val pose by animateFloatAsState(rang.toFloat(), tween(500, easing = doux), label = "rang")
+    val aiguille by animateFloatAsState(if (fini) 1700f else 0f, tween(1200, easing = CubicBezierEasing(.6f, 0f, .4f, 1f)), label = "aiguille")
+    val couseuse by animateFloatAsState(620f + 3.6f * pct.coerceIn(0, 100), tween(800), label = "couture")
+
+    Box(modifier.clipToBounds()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer {}) {
+            scene(descente.toPx()) {
+                val coin = Offset(-400f, -400f)
+                val tout = Size(L + 800, H + 440)
+                drawRect(Brush.linearGradient(listOf(haut, bas), Offset(0f, -200f), Offset(L, 640f)), coin, tout)
+                for (x in listOf(-1040, 0, 1040)) for (y in listOf(-1000, 0)) {
+                    drawImage(platre, dstOffset = IntOffset(x, y), dstSize = IntSize(1040, 1000), blendMode = BlendMode.Multiply)
+                }
+                drawImage(
+                    fenetre, dstOffset = IntOffset(690, -330), dstSize = IntSize(1024, 960), alpha = if (sombre) .2f else .7f,
+                    colorFilter = ColorFilter.tint(soleil), filterQuality = FilterQuality.Medium,
+                )
+            }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            scene(descente.toPx()) {
+                if (couture && !vide) {
+                    drawPath(tissu, palette[0])
+                    drawPath(tissu, Brush.horizontalGradient(*PLIS, startX = 0f, endX = L))
+                    drawLine(Color.White.copy(alpha = .45f), Offset(0f, 330f), Offset(L, 330f), 2f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 10f)))
+                    clipRect(right = couseuse, top = 300f, bottom = 360f) {
+                        drawLine(palette[1], Offset(8f, 330f), Offset(L, 330f), 6f, StrokeCap.Round,
+                            PathEffect.dashPathEffect(floatArrayOf(16f, 12f)))
+                    }
+                    translate(couseuse) {
+                        drawPath(Path().apply { moveTo(-6f, 330f); cubicTo(14f, 330f, 18f, 296f, 38f, 284f) }, palette[1], style = Stroke(3f))
+                        val aig = Path().apply { moveTo(0f, 334f); lineTo(64f, 262f); cubicTo(70f, 256f, 78f, 264f, 72f, 270f); close() }
+                        drawPath(aig, Color(0xFFE9EDF2)); drawPath(aig, Color(0xFF7D8793), style = Stroke(1f))
+                        drawLine(Color(0xFF7D8793), Offset(56f, 277f), Offset(64f, 268f), 3f, StrokeCap.Round)
+                    }
+                    return@scene
+                }
+                if (!vide) {
+                    // Un ouvrage à peine commencé est court.
+                    val fin = (208f + pose * RANG).coerceIn(226f, 640f)
+                    if (rang > 0 || pose > 0f) clipRect(left = -400f, top = 226f, right = L + 400, bottom = 640f) {
+                        translate(top = 222f + (pose - 1) * RANG) {
+                            val dernier = max(0, rang - VISIBLES)
+                            drawRect(palette[0].foncee(.68f), Offset(0f, -(rang + 1f) * RANG),
+                                Size(L, (rang + 1f - dernier) * RANG + if (rang > VISIBLES) 0 else 4))
+                            for (r in rang + 1 downTo max(1, rang + 1 - VISIBLES)) translate(top = -r * RANG.toFloat()) {
+                                val k = r % MOTIF
+                                val t = motif[k] ?: traces(k).also { motif[k] = it }
+                                t.forEachIndexed { i, trace -> drawPath(trace, palette[i]) }
+                            }
+                        }
+                        drawRect(Brush.horizontalGradient(*PLIS, startX = 0f, endX = L), Offset(0f, 226f), Size(L, fin - 226))
+                        drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .38f), Color.Transparent), 226f, 252f),
+                            Offset(0f, 226f), Size(L, min(26f, fin - 226)))
+                    }
+                }
+                translate(aiguille) {
+                    drawRect(Color.Black.copy(alpha = .18f), Offset(0f, 224f), Size(L, 8f))
+                    drawRect(Brush.verticalGradient(*BOIS, startY = 208f, endY = 224f), Offset(-20f, 208f), Size(L + 20, 16f))
+                    if (!vide && metier != "crochet") for (c in 0 until COLONNES) {
+                        val x = c * MAILLE + 5f
+                        val boucle = Path().apply {
+                            moveTo(x, 230f); lineTo(x, 210f); cubicTo(x, 202f, x + 7, 202f, x + 7, 210f); lineTo(x + 7, 230f)
+                        }
+                        drawPath(boucle, palette[couleurMaille(rang, c)], style = Stroke(5f, cap = StrokeCap.Round))
+                    }
+                }
+            }
+            drawRect(Brush.verticalGradient(listOf(fondu.copy(alpha = 0f), fondu), startY = size.height * .92f, endY = size.height))
+        }
+    }
+}
