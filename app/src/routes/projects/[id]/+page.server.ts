@@ -165,7 +165,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 				skeinsUsed: projectYarns.skeinsUsed,
 				brand: yarns.brand,
 				name: yarns.name,
-				colorway: yarns.colorway
+				colorway: yarns.colorway,
+				colorHex: yarns.colorHex
 			})
 			.from(projectYarns)
 			.leftJoin(yarns, eq(projectYarns.yarnId, yarns.id))
@@ -176,7 +177,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 				fabricId: projectFabrics.fabricId,
 				lengthUsedCm: projectFabrics.lengthUsedCm,
 				name: fabrics.name,
-				fabricType: fabrics.fabricType
+				fabricType: fabrics.fabricType,
+				colorHex: fabrics.colorHex,
+				motif: fabrics.motif
 			})
 			.from(projectFabrics)
 			.leftJoin(fabrics, eq(projectFabrics.fabricId, fabrics.id))

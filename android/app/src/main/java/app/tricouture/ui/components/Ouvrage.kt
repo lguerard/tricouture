@@ -2,6 +2,7 @@ package app.tricouture.ui.components
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathEffect
@@ -36,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -184,6 +189,17 @@ private val PLIS = arrayOf(
 private val BOIS = arrayOf(0f to Color(0xFFF6D9A6), .4f to Color(0xFFD7A35C), 1f to Color(0xFF8F5C26))
 private const val TISSU = "M0 226c200-14 420 12 800 0s560-10 800 2v412H0z"
 
+/** La trame du tissu (ov-weave du site) : un damier de 8 px, clair et sombre, répété. */
+private fun trame(): ShaderBrush {
+    val img = ImageBitmap(8, 8)
+    val c = androidx.compose.ui.graphics.Canvas(img)
+    val clair = androidx.compose.ui.graphics.Paint().apply { color = Color.White.copy(alpha = .07f) }
+    val sombre = androidx.compose.ui.graphics.Paint().apply { color = Color.Black.copy(alpha = .08f) }
+    c.drawRect(0f, 0f, 4f, 4f, clair); c.drawRect(4f, 4f, 8f, 8f, clair)
+    c.drawRect(4f, 0f, 8f, 4f, sombre); c.drawRect(0f, 4f, 4f, 8f, sombre)
+    return ShaderBrush(ImageShader(img, TileMode.Repeated, TileMode.Repeated))
+}
+
 /**
  * @param laines couleurs des laines du projet ; celles du thème complètent.
  * @param descente baisse l'aiguille d'autant, pour laisser la place au texte.
@@ -225,10 +241,17 @@ fun Ouvrage(
     val motifs = remember(auCrochet) { arrayOfNulls<List<Path>>(MOTIF) }
     val imprimeTissu = motif?.takeIf { it in IMPRIMES }
     val tissu = remember { PathParser().parsePathString(TISSU).toPath() }
+    val trameTissu = remember { trame() }
+    // « Supprimer les animations » d'Android (échelle d'animation à 0) : on saute aux positions finales.
+    val context = LocalContext.current
+    val immobile = remember {
+        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
     val doux = CubicBezierEasing(.3f, 0f, .2f, 1f)
-    val pose by animateFloatAsState(rang.toFloat(), tween(500, easing = doux), label = "rang")
-    val aiguille by animateFloatAsState(if (fini) 1700f else 0f, tween(1200, easing = CubicBezierEasing(.6f, 0f, .4f, 1f)), label = "aiguille")
-    val couseuse by animateFloatAsState(620f + 3.6f * pct.coerceIn(0, 100), tween(800), label = "couture")
+    val pose by animateFloatAsState(rang.toFloat(), if (immobile) snap() else tween(500, easing = doux), label = "rang")
+    val aiguille by animateFloatAsState(if (fini) 1700f else 0f,
+        if (immobile) snap() else tween(1200, easing = CubicBezierEasing(.6f, 0f, .4f, 1f)), label = "aiguille")
+    val couseuse by animateFloatAsState(620f + 3.6f * pct.coerceIn(0, 100), if (immobile) snap() else tween(800), label = "couture")
 
     Box(modifier.clipToBounds()) {
         Canvas(Modifier.fillMaxSize().graphicsLayer {}) {
@@ -256,6 +279,7 @@ fun Ouvrage(
                 if (couture && !vide) {
                     drawPath(tissu, palette[0])
                     if (imprimeTissu != null) clipPath(tissu) { imprime(imprimeTissu, palette) }
+                    drawPath(tissu, trameTissu)
                     drawPath(tissu, Brush.horizontalGradient(*PLIS, startX = 0f, endX = L))
                     drawLine(Color.White.copy(alpha = .45f), Offset(0f, 330f), Offset(L, 330f), 2f,
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 10f)))
