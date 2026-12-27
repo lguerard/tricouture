@@ -19,6 +19,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.CircleShape
@@ -47,8 +49,13 @@ fun HomeScreen() {
     Scaffold(snackbarHost = { SnackbarHost(LocalSnackbar.current) }) { padding ->
         // Le décor monte derrière la barre d'état.
         PageBody(page, Modifier.padding(bottom = padding.calculateBottomPadding())) { d ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Hero(page, d, ai, padding.calculateTopPadding(), toast)
+            val scroll = rememberScrollState()
+            val haut = padding.calculateTopPadding()
+            val bas = with(LocalDensity.current) { HERO.roundToPx() }
+            val passe by remember(bas) { derivedStateOf { scroll.value > bas } }
+            Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                Hero(page, d, ai, haut, toast)
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Tiles(d, advent, ai)
 
@@ -79,6 +86,9 @@ fun HomeScreen() {
                 Spacer(Modifier.height(16.dp))
                 }
             }
+            // Une fois le décor passé, l'heure et la batterie restent lisibles.
+            if (passe) Box(Modifier.fillMaxWidth().height(haut).background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f)))
+            }
         }
     }
 }
@@ -90,6 +100,9 @@ private fun SectionHeader(title: String, action: String, onAction: () -> Unit) {
         TextButton(onClick = onAction) { Text(action, fontWeight = FontWeight.Bold) }
     }
 }
+
+/** Hauteur du décor, sans la barre d'état. */
+private val HERO = 584.dp
 
 /** L'ouvrage bord à bord, le compteur en grand, et l'action du moment en bas. */
 @Composable
@@ -117,7 +130,7 @@ private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, toast: (
         }
         page.submit(path = "/projects/$id", action = "row", fields = listOf("delta" to delta.toString()), onError = toast)
     }
-    Box(Modifier.fillMaxWidth().height(584.dp + haut)) {
+    Box(Modifier.fillMaxWidth().height(HERO + haut)) {
         Ouvrage(
             r?.str("craft"), row, total, pct, d.strs("yarnColors"), vide = r == null, fondu = cs.background,
             modifier = Modifier.fillMaxSize(),
@@ -249,7 +262,7 @@ private fun Tiles(d: JsonObject, advent: JsonObject?, ai: Boolean) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val late = (daysFromToday(deadline.str("deadline")) ?: 1) < 0
                     Text(formatDeadline(deadline.str("deadline")), style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold, color = if (late) cs.error else cs.onSurfaceVariant, maxLines = 1)
+                        fontWeight = FontWeight.Bold, color = if (late) cs.error else cs.onSurfaceVariant, maxLines = 2)
                 }
             }
         } else {
