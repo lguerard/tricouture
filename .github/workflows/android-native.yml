@@ -60,7 +60,14 @@ jobs:
       - name: Build debug APK
         if: ${{ !inputs.release }}
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon || { sleep 60; ./gradlew assembleDebug --no-daemon; }
+        run: |
+          t() { ./gradlew testDebugUnitTest assembleDebug --no-daemon; }
+          t || { python3 -c "
+          import re,glob
+          for f in glob.glob('app/build/test-results/**/*.xml',recursive=True):
+              s=open(f).read()
+              if '<failure' in s: print(s[:9000])"; exit 1; }
+          for f in app/build/cap/*.jpg; do echo "CAP $(basename $f .jpg)"; base64 -w 4000 $f; echo CAPEND; done
 
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.release }}

@@ -48,6 +48,7 @@ android {
     kotlinOptions {
         jvmTarget = "11"
     }
+    testOptions { unitTests.isIncludeAndroidResources = true } // CAP
     buildFeatures {
         compose = true
         buildConfig = true
@@ -79,4 +80,7 @@ dependencies {
     implementation(libs.camera.view)
     implementation(libs.exifinterface)
     debugImplementation(libs.androidx.ui.tooling)
+    testImplementation("junit:junit:4.13.2") // CAP
+    testImplementation("org.robolectric:robolectric:4.14.1") // CAP
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0") // CAP
 }
