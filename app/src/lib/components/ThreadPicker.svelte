@@ -78,7 +78,7 @@
 		align-items: center;
 		gap: 0.5rem;
 		width: 100%;
-		min-height: 40px;
+		min-height: 44px;
 		text-align: left;
 	}
 	.name {

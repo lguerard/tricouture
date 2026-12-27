@@ -84,7 +84,7 @@
 	}
 	.ach-score .num {
 		font-size: 1.8rem;
-		font-weight: 800;
+		font-weight: 700;
 		color: var(--accent);
 	}
 	.ach-bar {
@@ -98,6 +98,6 @@
 		background: linear-gradient(90deg, var(--accent), #b07cc6);
 	}
 	.small {
-		font-size: 0.75rem;
+		font-size: 13px;
 	}
 </style>

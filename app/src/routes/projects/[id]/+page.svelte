@@ -536,7 +536,7 @@
 		top: 0.3rem;
 		right: 0.3rem;
 		padding: 0.1rem 0.45rem;
-		font-size: 0.8rem;
+		font-size: 13px;
 		opacity: 0.85;
 	}
 	.photo-form {
@@ -612,10 +612,9 @@
 		text-align: center;
 	}
 	.count-display {
-		font-size: 3rem;
-		font-weight: 700;
+		font: 400 48px/56px var(--display);
 		color: var(--accent);
-		margin: 0.4rem 0;
+		margin: 8px 0;
 	}
 	.count-btns {
 		display: flex;
@@ -740,9 +739,9 @@
 	.small {
 		font-size: 0.82rem;
 	}
-	@media (max-width: 720px) {
+	@media (max-width: 960px) {
 		.cols {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 

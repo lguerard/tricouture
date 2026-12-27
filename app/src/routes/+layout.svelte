@@ -255,8 +255,8 @@
 		min-height: 100vh;
 	}
 	.sidebar {
-		background: var(--surface);
-		border-right: 1px solid var(--border);
+		background: color-mix(in srgb, var(--bar) 72%, transparent);
+		border-right: 1px solid var(--hair);
 		padding: 1.2rem 0.8rem;
 		display: flex;
 		flex-direction: column;
@@ -270,8 +270,7 @@
 		overscroll-behavior: contain;
 	}
 	.brand {
-		font-size: 1.2rem;
-		font-weight: 700;
+		font: 400 25px/32px var(--display);
 		color: var(--accent);
 		padding: 0 0.5rem 1rem;
 	}
@@ -281,6 +280,7 @@
 		gap: 0.2rem;
 	}
 	.nav-item {
+		min-height: 44px;
 		display: flex;
 		align-items: center;
 		gap: 0.6rem;
@@ -373,7 +373,7 @@
 	}
 	.langswitch button {
 		padding: 0.2rem 0.5rem;
-		font-size: 0.8rem;
+		font-size: 13px;
 		border-radius: 6px;
 	}
 	.langswitch button.on {
@@ -392,7 +392,7 @@
 	}
 	.search-btn kbd {
 		margin-left: auto;
-		font-size: 0.7rem;
+		font-size: 13px;
 		font-family: inherit;
 		border: 1px solid var(--border);
 		border-radius: 4px;
@@ -409,7 +409,7 @@
 	   landscape is wide enough for the sidebar but far too short for it. */
 	@media (max-width: 720px), (max-height: 520px) {
 		:global(:root) {
-			--tabbar-height: calc(60px + env(safe-area-inset-bottom));
+			--tabbar-height: calc(64px + env(safe-area-inset-bottom));
 		}
 		.shell {
 			grid-template-columns: 1fr;
@@ -429,6 +429,9 @@
 			/* Hidden (not just off-screen) while closed: its shadow no longer
 			   bleeds onto the page edge and its links leave the tab order. */
 			visibility: hidden;
+			background: color-mix(in srgb, var(--bar) 99%, transparent);
+			backdrop-filter: blur(24px);
+			-webkit-backdrop-filter: blur(24px);
 			transition:
 				transform 0.2s ease-out,
 				visibility 0.2s;
@@ -475,8 +478,10 @@
 			z-index: 950;
 			height: var(--tabbar-height);
 			padding-bottom: env(safe-area-inset-bottom);
-			background: var(--surface);
-			border-top: 1px solid var(--border);
+			background: color-mix(in srgb, var(--bar) 98%, transparent);
+			backdrop-filter: blur(24px) saturate(1.4);
+			-webkit-backdrop-filter: blur(24px) saturate(1.4);
+			box-shadow: inset 0 1px 0 var(--edge), 0 -8px 32px -8px rgb(0 0 0 / 0.2);
 		}
 		.tabbar a,
 		.tabbar button {
@@ -487,7 +492,7 @@
 			justify-content: center;
 			gap: 0.1rem;
 			min-width: 0;
-			font-size: 0.7rem;
+			font-size: 13px;
 			white-space: nowrap;
 			overflow: hidden;
 			text-overflow: ellipsis;

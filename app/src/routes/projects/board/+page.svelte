@@ -114,7 +114,7 @@
 		color: var(--accent);
 		border-radius: 999px;
 		padding: 0 0.5rem;
-		font-size: 0.78rem;
+		font-size: 13px;
 	}
 	.dropzone {
 		display: flex;
@@ -162,10 +162,10 @@
 		align-items: center;
 	}
 	.small {
-		font-size: 0.78rem;
+		font-size: 13px;
 	}
 	.badge {
-		font-size: 0.72rem;
+		font-size: 13px;
 		padding: 0.05rem 0.45rem;
 		border-radius: 999px;
 		background: var(--accent-soft);

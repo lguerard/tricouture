@@ -894,7 +894,7 @@
 	}
 	input[type='range'] {
 		padding: 0;
-		min-height: 32px;
+		min-height: 44px;
 	}
 	.check {
 		display: flex;
@@ -918,7 +918,7 @@
 	}
 	.seg button {
 		flex: 1;
-		min-height: 40px;
+		min-height: 44px;
 	}
 	.mode {
 		margin-bottom: 1rem;
@@ -943,7 +943,7 @@
 		position: relative;
 		display: inline-flex;
 		align-items: center;
-		min-height: 40px;
+		min-height: 44px;
 		cursor: pointer;
 	}
 	.pic-add input {
@@ -956,7 +956,7 @@
 		margin-bottom: 0.4rem;
 	}
 	.cats button {
-		min-height: 34px;
+		min-height: 44px;
 		font-size: 0.85rem;
 		padding: 0.2rem 0.5rem;
 	}
@@ -1073,7 +1073,7 @@
 	}
 	.import {
 		position: relative;
-		min-height: 40px;
+		min-height: 44px;
 		display: inline-flex;
 		align-items: center;
 		cursor: pointer;
@@ -1124,7 +1124,7 @@
 		left: 0.4rem;
 		padding: 0.1rem 0.45rem;
 		border-radius: 999px;
-		font-size: 0.75rem;
+		font-size: 13px;
 		background: var(--accent);
 		color: var(--on-accent);
 	}
@@ -1152,7 +1152,7 @@
 		padding-top: 0.3rem;
 	}
 	.lib-actions > * {
-		min-height: 40px;
+		min-height: 44px;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;

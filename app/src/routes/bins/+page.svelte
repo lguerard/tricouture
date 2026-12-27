@@ -49,6 +49,6 @@
 	.bin img { width: 150px; height: 150px; }
 	.actions { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
 	.del { color: var(--danger); }
-	.small { font-size: 0.8rem; }
+	.small { font-size: 13px; }
 	@media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
 </style>

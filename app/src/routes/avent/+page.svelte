@@ -364,7 +364,7 @@
 		font-family: 'Cinzel', Georgia, serif;
 		letter-spacing: 0.25em;
 		text-transform: uppercase;
-		font-size: 0.8rem;
+		font-size: 13px;
 		color: var(--gold);
 		margin: 0;
 	}
@@ -429,7 +429,7 @@
 	.inside img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; opacity: 0.9; }
 	.ititle {
 		position: relative;
-		font-size: 0.72rem;
+		font-size: 13px;
 		line-height: 1.15;
 		color: #fff;
 		text-shadow: 0 1px 3px #000;
@@ -498,7 +498,7 @@
 		bottom: 6px;
 		left: 0; right: 0;
 		text-align: center;
-		font-size: 0.66rem;
+		font-size: 13px;
 		color: rgba(240, 245, 255, 0.85);
 	}
 	.available .leaf { animation: call 2.4s ease-in-out infinite; }
@@ -560,7 +560,7 @@
 		font-family: 'Cinzel', Georgia, serif;
 		letter-spacing: 0.15em;
 		text-transform: uppercase;
-		font-size: 0.8rem;
+		font-size: 13px;
 		color: #8a6420;
 		margin: 0 0 0.4rem;
 		display: flex;
@@ -568,7 +568,7 @@
 		align-items: center;
 		flex-wrap: wrap;
 	}
-	.tag { background: #2c1d10; color: #f3cf7a; border-radius: 99px; padding: 1px 8px; letter-spacing: 0.05em; font-size: 0.7rem; }
+	.tag { background: #2c1d10; color: #f3cf7a; border-radius: 99px; padding: 1px 8px; letter-spacing: 0.05em; font-size: 13px; }
 	.scroll h2 {
 		font-family: 'Dancing Script', cursive;
 		font-size: 2.1rem;

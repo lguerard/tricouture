@@ -231,7 +231,7 @@
 		font-size: 0.82rem;
 	}
 	.shared {
-		font-size: 0.78rem;
+		font-size: 13px;
 		color: var(--accent);
 	}
 	.shared.mine {
@@ -244,7 +244,7 @@
 	}
 	.tag.fmt {
 		background: var(--info-soft);
-		font-size: 0.72rem;
+		font-size: 13px;
 	}
 	.tag[role='link'] {
 		cursor: pointer;

@@ -26,7 +26,7 @@
 		font-size: 4rem;
 	}
 	.small {
-		font-size: 0.8rem;
+		font-size: 13px;
 	}
 	.actions {
 		display: flex;

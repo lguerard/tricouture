@@ -383,9 +383,9 @@
 	.chip.opened { background: var(--accent-soft); }
 	.small { font-size: 0.85rem; }
 	.day summary { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
-	.dn { font-weight: 800; min-width: 2ch; font-variant-numeric: tabular-nums; color: var(--accent); }
+	.dn { font-weight: 700; min-width: 2ch; font-variant-numeric: tabular-nums; color: var(--accent); }
 	.dt { flex: 1; min-width: 0; }
-	.badge { font-size: 0.75rem; border-radius: 99px; padding: 0.1rem 0.55rem; font-weight: 600; }
+	.badge { font-size: 13px; border-radius: 99px; padding: 0.1rem 0.55rem; font-weight: 600; }
 	.badge.gold { background: #f6e5bd; color: #6b4a12; }
 	.badge.warn { background: var(--warn-soft); }
 	.badge.ok { background: var(--ok-soft); }
@@ -400,12 +400,12 @@
 		gap: 0.35rem;
 		min-width: 760px;
 	}
-	.yarn-head span { font-size: 0.75rem; color: var(--muted); }
+	.yarn-head span { font-size: 13px; color: var(--muted); }
 	.color { display: flex; gap: 4px; align-items: center; min-width: 0; }
 	.color input[type='color'] { padding: 2px; height: 2.2rem; width: 36px; flex: none; }
 	.color input:not([type='color']) { min-width: 0; font-family: ui-monospace, monospace; font-size: 0.85rem; }
 	.todo h2 { margin: 0 0 0.4rem; font-size: 1.1rem; display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
-	.todo h3 { margin: 0.8rem 0 0.2rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+	.todo h3 { margin: 0.8rem 0 0.2rem; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 	.todo ul { list-style: none; margin: 0; padding: 0; }
 	.todo li { border-top: 1px solid var(--border); }
 	.todo li:first-child { border-top: 0; }

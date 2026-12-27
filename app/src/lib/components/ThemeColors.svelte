@@ -97,7 +97,7 @@
 		box-shadow: 0 0 0 2px var(--surface);
 	}
 	small {
-		font-size: 0.8rem;
+		font-size: 13px;
 	}
 	.swatches {
 		display: flex;

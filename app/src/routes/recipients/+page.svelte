@@ -42,6 +42,6 @@
 	.head { display: flex; justify-content: space-between; align-items: center; }
 	.add { margin: 1rem 0; }
 	.card { display: flex; flex-direction: column; gap: 0.3rem; }
-	.del { color: var(--danger); align-self: flex-start; font-size: 0.8rem; margin-top: 0.3rem; }
+	.del { color: var(--danger); align-self: flex-start; font-size: 13px; margin-top: 0.3rem; }
 	.small { font-size: 0.82rem; }
 </style>
