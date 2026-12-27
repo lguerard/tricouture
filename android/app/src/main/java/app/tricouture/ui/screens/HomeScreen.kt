@@ -51,11 +51,13 @@ fun HomeScreen() {
         PageBody(page, Modifier.padding(bottom = padding.calculateBottomPadding())) { d ->
             val scroll = rememberScrollState()
             val haut = padding.calculateTopPadding()
-            val bas = with(LocalDensity.current) { HERO.roundToPx() }
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Sur un petit écran, la barre d'action reste au-dessus de la navigation.
+            val decor = (HERO + haut).coerceAtMost(maxHeight + 24.dp).coerceAtLeast(440.dp + haut)
+            val bas = with(LocalDensity.current) { (decor - haut).roundToPx() }
             val passe by remember(bas) { derivedStateOf { scroll.value > bas } }
-            Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                Hero(page, d, ai, haut, toast)
+                Hero(page, d, ai, haut, decor, toast)
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Tiles(d, advent, ai)
 
@@ -106,7 +108,7 @@ private val HERO = 584.dp
 
 /** L'ouvrage bord à bord, le compteur en grand, et l'action du moment en bas. */
 @Composable
-private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, toast: (String) -> Unit) {
+private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, hauteur: Dp, toast: (String) -> Unit) {
     val nav = LocalNav.current
     val cs = MaterialTheme.colorScheme
     val locale by Session.locale.collectAsState()
@@ -130,9 +132,11 @@ private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, toast: (
         }
         page.submit(path = "/projects/$id", action = "row", fields = listOf("delta" to delta.toString()), onError = toast)
     }
-    Box(Modifier.fillMaxWidth().height(HERO + haut)) {
+    Box(Modifier.fillMaxWidth().height(hauteur)) {
         Ouvrage(
             r?.str("craft"), row, total, pct, d.strs("yarnColors"), vide = r == null, fondu = cs.background,
+            // Le compteur tient sur 200 dp ; l'aiguille est au tiers du décor.
+            descente = (haut + 224.dp - hauteur * 0.35f).coerceAtLeast(0.dp),
             modifier = Modifier.fillMaxSize(),
         )
         Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = haut + 4.dp, bottom = 40.dp)) {

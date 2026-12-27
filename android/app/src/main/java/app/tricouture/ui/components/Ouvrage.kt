@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import app.tricouture.R
@@ -92,10 +93,10 @@ private fun couleur(hex: String): Color? =
 private fun Color.claire() = 0.299f * red + 0.587f * green + 0.114f * blue > 150 / 255f
 private fun Color.foncee(f: Float) = Color(red * f, green * f, blue * f)
 
-private fun DrawScope.scene(dessiner: DrawScope.() -> Unit) {
+private fun DrawScope.scene(descente: Float, dessiner: DrawScope.() -> Unit) {
     val s = max(size.width / L, size.height / H)
     withTransform({
-        translate((size.width - L * s) / 2, size.height - H * s)
+        translate((size.width - L * s) / 2, size.height - H * s + descente)
         scale(s, s, Offset.Zero)
     }, dessiner)
 }
@@ -110,11 +111,13 @@ private const val TISSU = "M0 226c200-14 420 12 800 0s560-10 800 2v412H0z"
 
 /**
  * @param laines couleurs des laines du projet ; celles du thème complètent.
+ * @param descente baisse l'aiguille d'autant, pour laisser la place au texte.
  * @param fondu ce que le bas du décor rejoint en se fondant.
  */
 @Composable
 fun Ouvrage(
     metier: String?, rang: Int, total: Int?, pct: Int, laines: List<String>, vide: Boolean, fondu: Color,
+    descente: Dp,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -147,7 +150,7 @@ fun Ouvrage(
 
     Box(modifier.clipToBounds()) {
         Canvas(Modifier.fillMaxSize().graphicsLayer {}) {
-            scene {
+            scene(descente.toPx()) {
                 val coin = Offset(-400f, -400f)
                 val tout = Size(L + 800, H + 440)
                 drawRect(Brush.linearGradient(listOf(haut, bas), Offset(0f, -200f), Offset(L, 640f)), coin, tout)
@@ -161,7 +164,7 @@ fun Ouvrage(
             }
         }
         Canvas(Modifier.fillMaxSize()) {
-            scene {
+            scene(descente.toPx()) {
                 if (couture && !vide) {
                     drawPath(tissu, palette[0])
                     drawPath(tissu, Brush.horizontalGradient(*PLIS, startX = 0f, endX = L))
