@@ -620,7 +620,7 @@
 	}
 	.count {
 		opacity: 0.7;
-		font-size: 0.8rem;
+		font-size: 13px;
 	}
 	.spacer {
 		flex: 1;
@@ -695,7 +695,7 @@
 	}
 	.del {
 		margin-top: 0.4rem;
-		font-size: 0.8rem;
+		font-size: 13px;
 		padding: 0.3rem 0.5rem;
 		color: var(--danger);
 		align-self: flex-start;

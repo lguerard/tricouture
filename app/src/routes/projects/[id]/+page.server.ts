@@ -217,12 +217,16 @@ export const actions: Actions = {
 		const uid = locals.user!.id;
 		const p = await editable(uid, params.id);
 		if (!p) return fail(404, { error: 'Not found' });
-		const delta = parseInt(String((await request.formData()).get('delta') ?? '0'), 10) || 0;
+		const form = await request.formData();
+		const delta = parseInt(String(form.get('delta') ?? '0'), 10) || 0;
 		const currentRow = Math.max(0, p.currentRow + delta);
 		await db
 			.update(projects)
 			.set({ currentRow, progressPct: progressFrom(currentRow, p.totalRows, p.progressPct), updatedAt: new Date() })
 			.where(eq(projects.id, p.id));
+		// Tapped on the dashboard before its scripts were ready: the browser posts
+		// the form itself and would be left on this project's page.
+		if (form.get('from') === 'dashboard' && !request.headers.has('x-sveltekit-action')) redirect(303, '/');
 		return { ok: true };
 	},
 

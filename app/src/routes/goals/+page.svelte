@@ -73,6 +73,6 @@
 	.fill { height: 100%; background: var(--accent); }
 	.actions { display: flex; gap: 0.4rem; margin-top: 0.3rem; }
 	.del { color: var(--danger); }
-	.small { font-size: 0.8rem; }
+	.small { font-size: 13px; }
 	@media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
 </style>

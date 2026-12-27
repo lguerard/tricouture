@@ -180,7 +180,7 @@
 		gap: 0.8rem;
 	}
 	.small {
-		font-size: 0.8rem;
+		font-size: 13px;
 	}
 	@media (max-width: 560px) {
 		.two {

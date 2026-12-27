@@ -112,7 +112,7 @@
 	.card { margin-top: 1rem; }
 	.identity { display: flex; flex-direction: column; gap: 0.5rem; }
 	.identity div { display: flex; justify-content: space-between; gap: 1rem; }
-	.small { font-size: 0.8rem; }
+	.small { font-size: 13px; }
 	.prefs h2 {
 		margin-bottom: 0.4rem;
 	}

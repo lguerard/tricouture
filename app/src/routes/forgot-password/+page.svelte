@@ -25,6 +25,6 @@
 	ol { padding-left: 1.1rem; margin: 0.8rem 0; }
 	li { margin-bottom: 0.5rem; font-size: 0.92rem; }
 	pre { background: var(--accent-soft); padding: 0.6rem; border-radius: var(--radius); overflow-x: auto; margin: 0; }
-	code { font-size: 0.78rem; }
+	code { font-size: 13px; }
 	.alt { margin-top: 1rem; text-align: center; }
 </style>

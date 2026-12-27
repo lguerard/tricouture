@@ -352,14 +352,14 @@
 		font-size: 0.82rem;
 	}
 	.tag-suggest {
-		font-size: 0.78rem;
+		font-size: 13px;
 		padding: 0.15rem 0.6rem;
 		vertical-align: middle;
 	}
 	.ai-language {
 		width: auto;
 		display: inline-block;
-		font-size: 0.78rem;
+		font-size: 13px;
 		padding: 0.15rem 0.4rem;
 		vertical-align: middle;
 	}

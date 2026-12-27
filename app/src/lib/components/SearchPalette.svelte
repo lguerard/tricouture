@@ -216,7 +216,7 @@
 		overflow-y: auto;
 	}
 	.group {
-		font-size: 0.72rem;
+		font-size: 13px;
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
 		color: var(--muted);

@@ -5,6 +5,7 @@
 	import { formatDeadline, daysFromToday } from '$lib/format';
 	import { mediaUrl } from '$lib/media';
 	import { t } from '$lib/i18n';
+	import Ouvrage from '$lib/components/Ouvrage.svelte';
 	let { data } = $props();
 	const locale = $derived(data.locale);
 	const r = $derived(data.resume);
@@ -12,71 +13,79 @@
 		new Date().toLocaleDateString(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 	);
 
-	// Bouton +1 festonné (« cookie ») : contour calculé une fois.
-	const cookie = (() => {
-		const pts: string[] = [];
-		for (let i = 0; i <= 120; i++) {
-			const a = (i / 120) * Math.PI * 2;
-			const rr = 46 * (1 + 0.075 * Math.cos(9 * a));
-			pts.push(`${(50 + rr * Math.cos(a)).toFixed(2)} ${(50 + rr * Math.sin(a)).toFixed(2)}`);
-		}
-		return `M${pts.join(' L')} Z`;
-	})();
+	const sewing = $derived(r?.craft === 'couture');
+	const done = $derived(!!r && !sewing && !!r.totalRows && r.currentRow >= r.totalRows);
 </script>
 
-<div class="container">
-	<header class="head">
-		<p class="muted date">{today}</p>
-		<h1>{t(locale, 'dash.hello', { name: data.user?.displayName ?? '' })}</h1>
-	</header>
-
-	<div class="bento">
-		{#if r}
-			<section class="hero" aria-label={t(locale, 'dash.resume')}>
-				{#if r.coverPath}
-					<img class="hero-cover" src={mediaUrl(r.coverPath, 400)} alt="" />
-				{/if}
-				<span class="pill">{t(locale, 'dash.resume')}</span>
-				<a class="hero-title" href={`/projects/${r.id}`}>{r.title}</a>
-				<div class="hero-bar" aria-hidden="true"><div class="hero-fill" style={`width:${r.progressPct}%`}></div></div>
-				{#if r.craft === 'couture'}
-					<div class="hero-row">
-						<div class="hero-count">
-							<span class="big">{r.progressPct}%</span>
-							<span class="hero-muted">{t(locale, 'dash.sewProgress')}</span>
-						</div>
-					</div>
+<section class="hero" aria-label={r ? t(locale, 'dash.resume') : t(locale, 'nav.dashboard')}>
+	<Ouvrage
+		craft={r?.craft}
+		row={r?.currentRow ?? 0}
+		total={r?.totalRows}
+		pct={r?.progressPct ?? 0}
+		colors={data.yarnColors}
+		empty={!r}
+	/>
+	<div class="hero-in">
+		<div class="hero-top">
+			<div>
+				<p class="hello">{t(locale, 'dash.hello', { name: data.user?.displayName ?? '' })} <span class="date">{today}</span></p>
+				{#if r}
+					<h1 class="hero-title"><a href={`/projects/${r.id}`}>{r.title}</a></h1>
 				{:else}
-				<div class="hero-row">
-					<div class="hero-count">
-						<span class="big">{r.currentRow}</span>
-						<span class="hero-muted">
-							{r.totalRows
-								? t(locale, 'dash.rowOf', { n: r.currentRow, total: r.totalRows })
-								: t(locale, 'dash.row', { n: r.currentRow })} · {r.progressPct}%
-						</span>
-					</div>
-					<form method="POST" action={`/projects/${r.id}?/row`} use:enhance={withFeedback()}>
-						<input type="hidden" name="delta" value="1" />
-						<button type="submit" class="plus" aria-label={t(locale, 'projects.detail.addRow')}>
-							<svg viewBox="0 0 100 100" aria-hidden="true"><path d={cookie} /></svg>
-							<span>+1</span>
-						</button>
-					</form>
-				</div>
+					<h1>{t(locale, 'dash.none')}</h1>
 				{/if}
-				<a class="hero-link" href={`/projects/${r.id}`}>{t(locale, 'dash.open')} →</a>
-			</section>
-		{:else}
-			<section class="hero">
-				<h2 class="hero-title">{t(locale, 'dash.none')}</h2>
-				<div class="hero-actions">
-					<a class="hero-btn" href="/projects/board">{t(locale, 'dash.create')}</a>
-					<a class="hero-link" href="/patterns">{t(locale, 'dash.allPatterns')} →</a>
+			</div>
+			{#if r?.coverPath}
+				<img class="hero-cover" src={mediaUrl(r.coverPath, 400)} alt="" />
+			{/if}
+		</div>
+		{#if r}
+			<div class="count" aria-live="polite">
+				<strong>{sewing ? `${r.progressPct}%` : r.currentRow}</strong>
+				<div>
+					<p class="unit">
+						{sewing
+							? t(locale, 'dash.sewProgress')
+							: r.totalRows
+								? t(locale, 'dash.rowsOf', { total: r.totalRows })
+								: t(locale, 'dash.rows')}
+					</p>
+					{#if done}
+						<p>{t(locale, 'dash.pieceDone')}</p>
+					{:else if !sewing && r.totalRows}
+						<p>{t(locale, 'dash.rowsLeft', { n: r.totalRows - r.currentRow, pct: r.progressPct })}</p>
+					{/if}
 				</div>
-			</section>
+			</div>
 		{/if}
+		<div class="hero-bar">
+			{#if !r}
+				<a class="cta" href="/projects/board">{t(locale, 'dash.create')}</a>
+				<a class="side wide" href="/patterns">{t(locale, 'dash.allPatterns')}</a>
+			{:else if sewing}
+				<a class="cta" href={`/projects/${r.id}`}>{t(locale, 'dash.open')}</a>
+			{:else}
+				<form method="POST" action={`/projects/${r.id}?/row`} use:enhance={withFeedback()}>
+					<input type="hidden" name="delta" value="-1" /><input type="hidden" name="from" value="dashboard" />
+					<button type="submit" class="side" disabled={r.currentRow === 0} aria-label={t(locale, 'dash.removeRow')} title={t(locale, 'dash.removeRow')}>−</button>
+				</form>
+				{#if done}
+					<a class="cta" href={`/projects/${r.id}`}>{t(locale, 'dash.open')}</a>
+				{:else}
+					<form class="grow" method="POST" action={`/projects/${r.id}?/row`} use:enhance={withFeedback()}>
+						<input type="hidden" name="delta" value="1" /><input type="hidden" name="from" value="dashboard" />
+						<button type="submit" class="cta" aria-label={t(locale, 'projects.detail.addRow')}>+ {t(locale, 'dash.oneRow')}</button>
+					</form>
+					<a class="side wide" href={`/projects/${r.id}`}>{t(locale, 'dash.open')}</a>
+				{/if}
+			{/if}
+		</div>
+	</div>
+</section>
 
+<div class="container">
+	<div class="bento">
 		<section class="tile deadlines" aria-label={t(locale, 'dash.deadlines')}>
 			<h2>{t(locale, 'dash.deadlines')}</h2>
 			{#if data.deadlines.length}
@@ -93,15 +102,15 @@
 			{/if}
 		</section>
 
-		<a class="tile stat t-patterns" href="/patterns">
+		<a class="tile stat" href="/patterns">
 			<span class="num">{data.patternCount}</span>
 			<span>{t(locale, 'dash.patterns')}</span>
 		</a>
-		<a class="tile stat t-wip" href="/projects/board">
+		<a class="tile stat" href="/projects/board">
 			<span class="num">{data.wip}</span>
 			<span>{t(locale, 'dash.wip')}</span>
 		</a>
-		<a class="tile stat t-stash" href="/stash">
+		<a class="tile stat" href="/stash">
 			<span class="num">{data.yarnCount}</span>
 			<span>{t(locale, 'dash.yarns')}</span>
 		</a>
@@ -155,175 +164,153 @@
 </div>
 
 <style>
-	/* Bloc du projet en cours : un ton très foncé de la couleur du thème
-	   (Material You compris), clair en dessus. */
+	/* The piece on the needles, edge to edge. */
+	.hero {
+		position: relative;
+		height: 600px;
+		overflow: hidden;
+		background: var(--s1);
+		-webkit-mask-image: linear-gradient(#000 92%, transparent);
+		mask-image: linear-gradient(#000 92%, transparent);
+	}
+	.hero-in {
+		position: relative;
+		height: 100%;
+		max-width: 1100px;
+		margin: 0 auto;
+		padding: 16px 16px 56px;
+		display: flex;
+		flex-direction: column;
+	}
+	.hero p {
+		margin: 0;
+	}
+	.hero-top {
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+	}
+	.hello {
+		font-weight: 600;
+	}
+	.date {
+		color: var(--muted);
+		font-weight: 400;
+		margin-left: 8px;
+	}
+	.hero h1 {
+		margin: 8px 0 0;
+	}
+	.hero .hero-title {
+		font: 600 20px/24px 'Instrument Sans', system-ui, sans-serif;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
+	.hero-title a {
+		color: var(--text);
+	}
+	.hero-cover {
+		flex: none;
+		width: 64px;
+		height: 64px;
+		border-radius: 50%;
+		object-fit: cover;
+		box-shadow: 0 0 0 4px var(--glass-ring, rgb(255 255 255 / 0.5));
+	}
+	.count {
+		display: flex;
+		gap: 16px;
+		align-items: flex-end;
+		margin-top: 8px;
+	}
+	.count strong {
+		flex: none;
+		font: 400 95px/88px var(--display);
+		letter-spacing: -0.02em;
+	}
+	.count .unit {
+		font-size: 20px;
+		font-weight: 600;
+	}
+	.count > div {
+		padding-bottom: 8px;
+	}
+	.hero-bar {
+		display: flex;
+		gap: 8px;
+		width: 100%;
+		max-width: 420px;
+		margin: auto auto 0;
+		padding: 8px;
+		border-radius: 40px;
+		background: color-mix(in srgb, var(--bar) 98%, transparent);
+		box-shadow: inset 0 1px 0 var(--edge), 0 16px 40px -8px rgb(0 0 0 / 0.45);
+		backdrop-filter: blur(24px) saturate(1.4);
+		-webkit-backdrop-filter: blur(24px) saturate(1.4);
+	}
+	.hero-bar .grow {
+		flex: 1;
+	}
+	.cta,
+	.side {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 56px;
+		border: 0;
+		border-radius: 28px;
+		white-space: nowrap;
+	}
+	.cta {
+		flex: 1;
+		width: 100%;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-size: 20px;
+		font-weight: 700;
+	}
+	.cta:hover {
+		background: var(--accent-hover);
+		text-decoration: none;
+	}
+	.side {
+		width: 56px;
+		padding: 0;
+		background: var(--fill);
+		color: var(--text);
+		font-size: 25px;
+	}
+	.side.wide {
+		width: auto;
+		padding: 0 24px;
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.side:disabled {
+		opacity: 0.4;
+	}
 	.bento {
-		--hero: color-mix(in srgb, var(--accent) 30%, #0e0911);
-		--hero-accent: color-mix(in srgb, var(--accent) 35%, #fff);
 		display: grid;
 		grid-template-columns: repeat(12, minmax(0, 1fr));
 		gap: 1rem;
 		margin-bottom: 2rem;
 	}
-	.head {
-		margin-bottom: 1.2rem;
-	}
-	.date {
-		margin: 0;
-		font-weight: 600;
-	}
-	.date::first-letter {
-		text-transform: uppercase;
-	}
-	h1 {
-		margin: 0;
-		font-size: clamp(1.9rem, 4.5vw, 2.8rem);
-		font-weight: 800;
-		letter-spacing: -0.02em;
-	}
-	.hero {
-		grid-column: span 7;
-		grid-row: span 2;
-		position: relative;
-		overflow: hidden;
-		display: flex;
-		flex-direction: column;
-		gap: 0.9rem;
-		padding: 1.6rem 1.8rem;
-		border-radius: 32px;
-		background: var(--hero);
-		color: #fff;
-		min-height: 300px;
-	}
-	.hero-cover {
-		position: absolute;
-		right: -40px;
-		top: -40px;
-		width: 190px;
-		height: 190px;
-		border-radius: 50%;
-		object-fit: cover;
-		border: 14px solid color-mix(in srgb, #fff 12%, transparent);
-	}
-	.pill {
-		align-self: flex-start;
-		position: relative;
-		padding: 0.3rem 0.8rem;
-		border-radius: 999px;
-		background: var(--hero-accent);
-		color: var(--hero);
-		font-size: 0.78rem;
-		font-weight: 800;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-	}
-	.hero-title {
-		position: relative;
-		margin: 0;
-		padding-right: 140px;
-		color: #fff;
-		font-size: clamp(1.6rem, 3.2vw, 2.4rem);
-		font-weight: 800;
-		line-height: 1.05;
-		letter-spacing: -0.02em;
-	}
-	.hero-bar {
-		height: 10px;
-		border-radius: 999px;
-		background: color-mix(in srgb, #fff 14%, transparent);
-		overflow: hidden;
-	}
-	.hero-fill {
-		height: 100%;
-		border-radius: 999px;
-		background: var(--hero-accent);
-	}
-	.hero-row {
-		display: flex;
-		align-items: flex-end;
-		justify-content: space-between;
-		gap: 1rem;
-		margin-top: auto;
-	}
-	.hero-count {
-		display: flex;
-		flex-direction: column;
-	}
-	.big {
-		font-size: clamp(4rem, 9vw, 6.5rem);
-		font-weight: 900;
-		line-height: 0.9;
-		letter-spacing: -0.05em;
-		font-variant-numeric: tabular-nums;
-	}
-	.hero-muted {
-		color: color-mix(in srgb, #fff 80%, transparent);
-		font-weight: 600;
-		margin-top: 0.4rem;
-	}
-	.plus {
-		position: relative;
-		width: 112px;
-		height: 112px;
-		padding: 0;
-		border: none;
-		background: none;
-		display: grid;
-		place-items: center;
-		cursor: pointer;
-		color: var(--hero);
-	}
-	.plus svg {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		fill: var(--hero-accent);
-		transition: transform 0.15s;
-	}
-	.plus:hover svg {
-		transform: rotate(20deg) scale(1.04);
-	}
-	.plus:active svg {
-		transform: scale(0.94);
-	}
-	.plus span {
-		position: relative;
-		font-size: 1.7rem;
-		font-weight: 900;
-	}
-	.hero-link {
-		color: #fff;
-		font-weight: 700;
-		align-self: flex-start;
-	}
-	.hero-actions {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		flex-wrap: wrap;
-		margin-top: auto;
-	}
-	.hero-btn {
-		padding: 0.8rem 1.4rem;
-		border-radius: 999px;
-		background: var(--hero-accent);
-		color: var(--hero);
-		font-weight: 800;
-	}
 	.tile {
-		border-radius: 28px;
-		padding: 1.3rem 1.5rem;
+		border-radius: 24px;
+		padding: 24px;
 		color: var(--text);
+		background: var(--glass);
+		box-shadow: inset 0 1px 0 var(--edge), inset 0 0 0 1px var(--hair), var(--drop);
 	}
 	.tile h2 {
-		margin: 0 0 0.6rem;
-		font-size: 1.05rem;
+		margin: 0 0 8px;
 	}
 	.deadlines {
-		grid-column: span 5;
-		grid-row: span 2;
-		background: var(--info-soft);
+		grid-column: span 6;
+		grid-row: span 3;
 	}
 	.deadlines ul {
 		list-style: none;
@@ -331,17 +318,16 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.45rem;
 	}
 	.deadlines li {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
 		gap: 0.8rem;
-		min-height: 2.6rem;
-		padding: 0 0.9rem;
-		border-radius: 14px;
-		background: var(--surface);
+		min-height: 56px;
+	}
+	.deadlines li + li {
+		border-top: 1px solid var(--hair);
 	}
 	.deadlines li a {
 		color: var(--text);
@@ -352,7 +338,6 @@
 	}
 	.when {
 		flex: none;
-		font-size: 0.85rem;
 		font-weight: 600;
 		color: var(--muted);
 	}
@@ -360,10 +345,11 @@
 		color: var(--danger);
 	}
 	.stat {
-		grid-column: span 4;
+		grid-column: span 6;
 		display: flex;
-		flex-direction: column;
-		gap: 0.2rem;
+		align-items: center;
+		gap: 16px;
+		padding: 16px 24px;
 		font-weight: 600;
 	}
 	.stat:hover {
@@ -371,21 +357,8 @@
 		filter: brightness(0.97);
 	}
 	.num {
-		font-size: 2.4rem;
-		font-weight: 900;
-		line-height: 1;
-		letter-spacing: -0.03em;
-	}
-	.t-patterns {
-		background: var(--accent-soft);
-		border-radius: 28px 28px 28px 8px;
-	}
-	.t-wip {
-		background: var(--warn-soft);
-	}
-	.t-stash {
-		background: var(--ok-soft);
-		border-radius: 28px 8px 28px 28px;
+		font: 400 39px/40px var(--display);
+		min-width: 56px;
 	}
 	.section-head {
 		display: flex;
@@ -394,8 +367,8 @@
 		margin-top: 1.5rem;
 	}
 	.section-head h2 {
-		font-size: 1.35rem;
-		font-weight: 800;
+		font-size: 25px;
+		line-height: 32px;
 	}
 	.covers {
 		display: grid;
@@ -419,11 +392,11 @@
 		width: 100%;
 		aspect-ratio: 1 / 1.1;
 		object-fit: cover;
-		border-radius: 22px;
+		border-radius: 24px;
 	}
 	.cover-card strong {
 		font-size: 0.95rem;
-		font-weight: 800;
+		font-weight: 700;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -435,42 +408,34 @@
 		background: var(--accent-soft);
 	}
 	.small {
-		font-size: 0.8rem;
+		font-size: 13px;
 	}
 	@media (max-width: 860px) {
-		.hero,
-		.deadlines {
+		.deadlines,
+		.stat {
 			grid-column: 1 / -1;
 			grid-row: auto;
 		}
 		.stat {
 			grid-column: span 4;
-			padding: 1rem;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 4px;
+			padding: 16px;
+			font-size: 13px;
+			line-height: 16px;
 		}
-		.num {
-			font-size: 1.9rem;
+		.tile.deadlines {
+			padding: 24px 16px;
 		}
 	}
-	@media (max-width: 560px) {
+	@media (min-width: 861px) {
+		/* The drawing grows with the width: keep the needle under the text. */
 		.hero {
-			padding: 1.3rem 1.3rem 1.4rem;
+			height: max(600px, calc((100vw - 240px) * 0.245 + 224px));
 		}
-		.hero-cover {
-			width: 120px;
-			height: 120px;
-			right: -30px;
-			top: -30px;
-			border-width: 10px;
-		}
-		.hero-title {
-			padding-right: 80px;
-		}
-		.plus {
-			width: 96px;
-			height: 96px;
-		}
-		.stat span:not(.num) {
-			font-size: 0.82rem;
+		.hero-in {
+			padding: 24px 24px 64px;
 		}
 	}
 </style>

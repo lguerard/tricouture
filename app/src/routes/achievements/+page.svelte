@@ -125,7 +125,7 @@
 	}
 	.pts {
 		font-size: 2.4rem;
-		font-weight: 800;
+		font-weight: 700;
 		color: var(--accent);
 	}
 	.bigbar {
@@ -144,7 +144,7 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
-		font-size: 0.8rem;
+		font-size: 13px;
 		color: var(--text);
 	}
 	.tierline {
@@ -197,7 +197,7 @@
 		align-items: center;
 	}
 	.pill {
-		font-size: 0.72rem;
+		font-size: 13px;
 		background: var(--c);
 		color: #fff;
 		padding: 0.05rem 0.45rem;
@@ -205,10 +205,10 @@
 		white-space: nowrap;
 	}
 	.small {
-		font-size: 0.8rem;
+		font-size: 13px;
 	}
 	.done {
-		font-size: 0.8rem;
+		font-size: 13px;
 		color: var(--ok);
 		margin-top: 0.2rem;
 	}

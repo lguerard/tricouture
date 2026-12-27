@@ -1,6 +1,6 @@
 import { sql, eq, and, ne, isNotNull, desc, asc, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { patterns, projects, yarns } from '$lib/server/db/schema';
+import { patterns, projects, projectYarns, yarns } from '$lib/server/db/schema';
 import { notAdventSecret, visibleTo } from '$lib/server/access';
 import type { PageServerLoad } from './$types';
 
@@ -71,11 +71,23 @@ export const load: PageServerLoad = async ({ locals }) => {
 	]);
 
 	const resume = resumeRows[0] ?? null;
+	// The piece on the needles is drawn in the project's own yarns.
+	const yarnColors = resume
+		? (
+				await db
+					.selectDistinct({ hex: yarns.colorHex, skeins: projectYarns.skeinsUsed })
+					.from(projectYarns)
+					.innerJoin(yarns, eq(projectYarns.yarnId, yarns.id))
+					.where(and(eq(projectYarns.projectId, resume.id), isNotNull(yarns.colorHex)))
+					.orderBy(desc(projectYarns.skeinsUsed))
+			).map((y) => y.hex!)
+		: [];
 	return {
 		patternCount,
 		yarnCount,
 		wip: wipRows[0]?.n ?? 0,
 		resume,
+		yarnColors: [...new Set(yarnColors)].slice(0, 4),
 		recentProjects: recentProjects.filter((p) => p.id !== resume?.id).slice(0, 6),
 		deadlines,
 		recentPatterns

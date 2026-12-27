@@ -261,7 +261,7 @@
 		font-size: 1.05rem;
 	}
 	.tools .pct {
-		font-size: 0.8rem;
+		font-size: 13px;
 		min-width: 56px;
 	}
 	.scroller {

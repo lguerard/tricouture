@@ -80,13 +80,13 @@
 	h1 { margin-bottom: 0.2rem; }
 	.card { margin-top: 1rem; }
 	table { width: 100%; border-collapse: collapse; }
-	th { text-align: left; font-size: 0.8rem; color: var(--muted); font-weight: 600; padding-bottom: 0.5rem; }
+	th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding-bottom: 0.5rem; }
 	td { padding: 0.55rem 0.4rem 0.55rem 0; border-top: 1px solid var(--border); vertical-align: middle; }
 	.row-actions { display: flex; gap: 0.4rem; justify-content: flex-end; flex-wrap: wrap; }
 	.link-card { border-color: var(--accent); display: flex; flex-direction: column; gap: 0.5rem; }
 	.link-card code { display: block; word-break: break-all; background: var(--accent-soft); padding: 0.5rem; border-radius: var(--radius); font-size: 0.85rem; }
 	.link-actions { display: flex; gap: 0.4rem; }
-	.small { font-size: 0.8rem; margin: 0; }
+	.small { font-size: 13px; margin: 0; }
 	@media (max-width: 640px) {
 		td, th { font-size: 0.9rem; }
 		.row-actions { justify-content: flex-start; }

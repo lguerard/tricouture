@@ -202,7 +202,7 @@
 	}
 	.del {
 		padding: 0.1rem 0.45rem;
-		font-size: 0.8rem;
+		font-size: 13px;
 		opacity: 0.85;
 	}
 	@media (max-width: 560px) {

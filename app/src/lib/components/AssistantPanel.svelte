@@ -470,7 +470,7 @@
 		padding: 0;
 	}
 	.ctx-mini {
-		font-size: 0.75rem;
+		font-size: 13px;
 		color: var(--muted);
 	}
 	.pending {
@@ -508,7 +508,7 @@
 	}
 	.chip {
 		align-self: flex-start;
-		font-size: 0.8rem;
+		font-size: 13px;
 		padding: 0.25rem 0.6rem;
 		border-radius: 999px;
 		border: 1px solid var(--border);
@@ -614,7 +614,7 @@
 	textarea {
 		flex: 1;
 		resize: none;
-		min-height: 42px;
+		min-height: 44px;
 		max-height: 140px;
 		field-sizing: content;
 		font-size: 16px; /* below 16px, mobile browsers zoom into the field */
@@ -641,7 +641,7 @@
 	}
 	.disclaimer {
 		margin: 0;
-		font-size: 0.72rem;
+		font-size: 13px;
 		text-align: center;
 	}
 	/* Phone: the panel takes the whole screen (the keyboard pushes the footer up). */
