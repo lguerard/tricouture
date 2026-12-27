@@ -128,9 +128,12 @@
 					<button type="submit" class="big btn-primary">{t(locale, 'projects.detail.addRow')}</button>
 				</form>
 			</div>
-			<button class="voice" class:on={listening} onclick={voiceCount} disabled={listening}>
-				{listening ? t(locale, 'projects.detail.micListening') : t(locale, 'projects.detail.micStart')}
-			</button>
+			<div class="count-extra">
+				<button class="voice" class:on={listening} onclick={voiceCount} disabled={listening}>
+					{listening ? t(locale, 'projects.detail.micListening') : t(locale, 'projects.detail.micStart')}
+				</button>
+				{#if !readOnly}<a class="focus-link" href={`/projects/${p.id}/focus`}>⛶ {t(locale, 'focus.title')}</a>{/if}
+			</div>
 			{#if voiceMsg}<div class="muted small">{voiceMsg}</div>{/if}
 			<span class="muted small">{t(locale, 'projects.detail.percentDone', { n: p.progressPct })}</span>
 		</section>
@@ -770,5 +773,21 @@
 		gap: 0.6rem;
 		align-items: flex-end;
 		flex-wrap: wrap;
+	}
+	.count-extra {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		align-items: center;
+	}
+	.focus-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 1rem;
+		border-radius: 999px;
+		border: 1px solid var(--hair);
+		font-weight: 600;
+		text-decoration: none;
 	}
 </style>

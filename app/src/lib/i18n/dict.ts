@@ -401,6 +401,12 @@ export const dict: Record<Locale, Table> = {
 		'admin.lastAdmin': 'Impossible : il doit rester au moins un administrateur.',
 
 		// Dashboard
+		'focus.title': 'Mode focus',
+		'focus.exit': 'Quitter le mode focus',
+		'focus.screenOn': 'Écran toujours allumé',
+		'focus.noWakeLock': 'Ce navigateur peut laisser l’écran se mettre en veille',
+		'focus.fullscreen': 'Plein écran',
+		'focus.keys': 'Espace ou ↑ : + 1 rang · ↓ : − 1 · Échap : quitter',
 		'dash.hello': 'Bonjour {name} 👋',
 		'dash.patterns': 'patrons',
 		'dash.wip': 'projets en cours',
@@ -1437,6 +1443,12 @@ export const dict: Record<Locale, Table> = {
 		'admin.lastAdmin': 'Not possible: at least one administrator must remain.',
 
 		// Dashboard
+		'focus.title': 'Focus mode',
+		'focus.exit': 'Leave focus mode',
+		'focus.screenOn': 'Screen stays on',
+		'focus.noWakeLock': 'This browser may let the screen go to sleep',
+		'focus.fullscreen': 'Full screen',
+		'focus.keys': 'Space or ↑: + 1 row · ↓: − 1 · Esc: leave',
 		'dash.hello': 'Hello {name} 👋',
 		'dash.patterns': 'patterns',
 		'dash.wip': 'projects in progress',

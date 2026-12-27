@@ -110,7 +110,7 @@
 
 <svg class="ouvrage" class:done viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 	<defs>
-		<linearGradient id="ov-wall" x2="1" y2="1"><stop stop-color="var(--s1)" /><stop offset="1" stop-color="var(--s2)" /></linearGradient>
+		<linearGradient id="ov-wall" gradientUnits="userSpaceOnUse" x1="0" y1="-200" x2="1600" y2="640"><stop stop-color="var(--s1)" /><stop offset="1" stop-color="var(--s2)" /></linearGradient>
 		<linearGradient id="ov-needle" x2="0" y2="1"><stop stop-color="#f6d9a6" /><stop offset=".4" stop-color="#d7a35c" /><stop offset="1" stop-color="#8f5c26" /></linearGradient>
 		<linearGradient id="ov-fold" x2="1"><stop stop-opacity=".22" /><stop offset=".12" stop-opacity="0" /><stop offset=".3" stop-opacity=".12" /><stop offset=".44" stop-color="#fff" stop-opacity=".14" /><stop offset=".56" stop-opacity=".02" /><stop offset=".7" stop-opacity=".14" /><stop offset=".84" stop-color="#fff" stop-opacity=".1" /><stop offset="1" stop-opacity=".2" /></linearGradient>
 		<linearGradient id="ov-shade" x2="0" y2="1"><stop stop-opacity=".38" /><stop offset="1" stop-opacity="0" /></linearGradient>
@@ -125,9 +125,9 @@
 		<mask id="ov-window"><image href={fenetre} x="690" y="-330" width="1024" height="960" /></mask>
 		<clipPath id="ov-cut"><path d="M0 226H1600V640H0z" /></clipPath>
 	</defs>
-	<path fill="url(#ov-wall)" d="M0-200H1600V640H0z" />
-	<path class="plaster" fill="url(#ov-plaster)" d="M0-200H1600V640H0z" />
-	<path class="beams" fill="var(--s3)" mask="url(#ov-window)" d="M0-200H1600V640H0z" />
+	<path fill="url(#ov-wall)" d="M0-900H1600V640H0z" />
+	<path class="plaster" fill="url(#ov-plaster)" d="M0-900H1600V640H0z" />
+	<path class="beams" fill="var(--s3)" mask="url(#ov-window)" d="M0-900H1600V640H0z" />
 
 	{#if sewing && !empty}
 		<g style={`color:${palette[0]}`}>

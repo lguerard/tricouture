@@ -256,8 +256,8 @@ fun Ouvrage(
     Box(modifier.clipToBounds()) {
         Canvas(Modifier.fillMaxSize().graphicsLayer {}) {
             scene(descente.toPx()) {
-                val coin = Offset(-400f, -400f)
-                val tout = Size(L + 800, H + 440)
+                val coin = Offset(-400f, -1200f)
+                val tout = Size(L + 800, H + 1240)
                 drawRect(Brush.linearGradient(listOf(haut, bas), Offset(0f, -200f), Offset(L, 640f)), coin, tout)
                 // Multiply s'efface sur un mur sombre : soft-light, plus doux, y garde le relief (Android 10+).
                 val (fusion, opacite) = when {
@@ -265,7 +265,7 @@ fun Ouvrage(
                     android.os.Build.VERSION.SDK_INT >= 29 -> BlendMode.Softlight to .45f
                     else -> BlendMode.Screen to .12f
                 }
-                for (x in listOf(-1040, 0, 1040)) for (y in listOf(-1000, 0)) {
+                for (x in listOf(-1040, 0, 1040)) for (y in listOf(-2000, -1000, 0)) {
                     drawImage(platre, dstOffset = IntOffset(x, y), dstSize = IntSize(1040, 1000), alpha = opacite, blendMode = fusion)
                 }
                 drawImage(

@@ -7,6 +7,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { onMount, untrack } from 'svelte';
 	import { toasts } from '$lib/toast.svelte';
+	import { progressFrom, sendRow } from '$lib/rows';
 	let { data } = $props();
 	const locale = $derived(data.locale);
 
@@ -48,30 +49,20 @@
 		const w = wips.find((x) => x.id === id);
 		if (!w) return;
 		w.currentRow = Math.max(0, w.currentRow + delta);
-		if (w.totalRows) w.progressPct = Math.max(0, Math.min(100, Math.round((w.currentRow / w.totalRows) * 100)));
+		w.progressPct = progressFrom(w.currentRow, w.totalRows, w.progressPct);
 	}
 	async function step(delta: number) {
 		const p = r;
 		if (!p || (delta < 0 && p.currentRow === 0)) return;
 		apply(p.id, delta);
 		pending++;
-		try {
-			const body = new FormData();
-			body.set('delta', String(delta));
-			const res = await fetch(`/projects/${p.id}?/row`, {
-				method: 'POST',
-				body,
-				headers: { 'x-sveltekit-action': 'true', accept: 'application/json' }
-			});
-			const out = await res.json().catch(() => null);
-			if (!res.ok || out?.type !== 'success') throw new Error(String(res.status));
-		} catch {
+		const ok = await sendRow(p.id, delta);
+		if (!ok) {
 			apply(p.id, -delta);
 			toasts.push({ kind: 'error', key: 'toast.error' }, 6000);
-		} finally {
-			pending--;
-			if (pending === 0) void invalidateAll();
 		}
+		pending--;
+		if (pending === 0) void invalidateAll();
 	}
 	const today = $derived(
 		new Date().toLocaleDateString(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -161,7 +152,7 @@
 						<input type="hidden" name="delta" value="1" /><input type="hidden" name="from" value="dashboard" />
 						<button type="submit" class="cta" aria-label={t(locale, 'projects.detail.addRow')}>+ {t(locale, 'dash.oneRow')}</button>
 					</form>
-					<a class="side wide" href={`/projects/${r.id}`}>{t(locale, 'dash.open')}</a>
+					<a class="side wide" href={`/projects/${r.id}/focus`}>{t(locale, 'focus.title')}</a>
 				{/if}
 			{/if}
 		</div>
