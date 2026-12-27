@@ -98,7 +98,7 @@ fun ProjectFocusScreen(id: String) {
     BoxWithConstraints(Modifier.fillMaxSize().background(cs.background)) {
         // L'aiguille un peu sous le milieu de l'écran, sous le compteur.
         val s = max(maxWidth / 1600f, maxHeight / 600f)
-        val needle = 224 * s + maxHeight - 600 * s
+        val needle = s * 224 + maxHeight - s * 600
         Ouvrage(
             craft, row, total, pct, colors.distinct().take(4), vide = p == null, fondu = cs.background,
             descente = (maxHeight * 0.5f - needle).coerceAtLeast(0.dp),
