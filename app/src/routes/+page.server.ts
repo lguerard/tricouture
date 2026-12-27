@@ -1,6 +1,6 @@
 import { sql, eq, and, ne, isNotNull, desc, asc, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { patterns, projects, projectYarns, yarns } from '$lib/server/db/schema';
+import { fabrics, patterns, projectFabrics, projects, projectYarns, yarns } from '$lib/server/db/schema';
 import { notAdventSecret, visibleTo } from '$lib/server/access';
 import type { PageServerLoad } from './$types';
 
@@ -71,25 +71,40 @@ export const load: PageServerLoad = async ({ locals }) => {
 	]);
 
 	const resume = resumeRows[0] ?? null;
-	// The piece on the needles is drawn in the project's own yarns.
-	const yarnColors = resume
-		? (
-				await db
-					.selectDistinct({ hex: yarns.colorHex, skeins: projectYarns.skeinsUsed })
-					.from(projectYarns)
-					.innerJoin(yarns, eq(projectYarns.yarnId, yarns.id))
-					.where(and(eq(projectYarns.projectId, resume.id), isNotNull(yarns.colorHex)))
-					.orderBy(desc(projectYarns.skeinsUsed))
-			).map((y) => y.hex!)
-		: [];
+	const { colors, motif } = resume ? await materialColors(resume.id, resume.craft) : { colors: [], motif: null };
 	return {
 		patternCount,
 		yarnCount,
 		wip: wipRows[0]?.n ?? 0,
 		resume,
-		yarnColors: [...new Set(yarnColors)].slice(0, 4),
+		// Kept as `yarnColors` (the Android app reads it): the fabric's colours
+		// when the piece is sewn.
+		yarnColors: colors,
+		motif,
 		recentProjects: recentProjects.filter((p) => p.id !== resume?.id).slice(0, 6),
 		deadlines,
 		recentPatterns
 	};
 };
+
+// The piece is drawn in the project's own materials: its yarns, most used
+// first, or for sewing its fabrics (longest first) and the main one's print.
+async function materialColors(projectId: string, craft: string | null): Promise<{ colors: string[]; motif: string | null }> {
+	if (craft === 'couture') {
+		const rows = await db
+			.select({ hex: fabrics.colorHex, motif: fabrics.motif })
+			.from(projectFabrics)
+			.innerJoin(fabrics, eq(projectFabrics.fabricId, fabrics.id))
+			.where(eq(projectFabrics.projectId, projectId))
+			.orderBy(desc(projectFabrics.lengthUsedCm));
+		const colors = [...new Set(rows.map((r) => r.hex).filter((h): h is string => !!h))].slice(0, 4);
+		if (colors.length) return { colors, motif: rows.find((r) => r.hex)?.motif ?? null };
+	}
+	const rows = await db
+		.selectDistinct({ hex: yarns.colorHex, skeins: projectYarns.skeinsUsed })
+		.from(projectYarns)
+		.innerJoin(yarns, eq(projectYarns.yarnId, yarns.id))
+		.where(and(eq(projectYarns.projectId, projectId), isNotNull(yarns.colorHex)))
+		.orderBy(desc(projectYarns.skeinsUsed));
+	return { colors: [...new Set(rows.map((y) => y.hex!))].slice(0, 4), motif: null };
+}

@@ -34,6 +34,11 @@
 	--s3: #ffe9c4;
 	--beam: 0.7;
 	--yarn: color-mix(in srgb, var(--accent) 88%, #000);
+	/* End-of-piece light (Ouvrage) and the plaster's relief. */
+	--gold1: #f3c98f;
+	--gold2: #e8a552;
+	--plaster-blend: multiply;
+	--plaster-alpha: 1;
 	--glass: linear-gradient(180deg, rgb(255 255 255 / 0.86), rgb(255 255 255 / 0.62));
 	--edge: #fff;
 	--hair: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -70,6 +75,12 @@
 	--s3: #c9925a;
 	--beam: 0.2;
 	--yarn: color-mix(in srgb, var(--accent) 66%, #000);
+	/* Deep amber: the wall warms up without lighting up behind light text;
+	   multiply vanishes on a dark wall, soft-light keeps the relief. */
+	--gold1: #6b4a22;
+	--gold2: #8c5a24;
+	--plaster-blend: soft-light;
+	--plaster-alpha: 0.45;
 	--glass: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.05));
 	--edge: rgb(255 255 255 / 0.24);
 	--hair: rgb(255 255 255 / 0.12);
@@ -102,6 +113,10 @@
 		--s3: #c9925a;
 	--beam: 0.2;
 		--yarn: color-mix(in srgb, var(--accent) 66%, #000);
+		--gold1: #6b4a22;
+		--gold2: #8c5a24;
+		--plaster-blend: soft-light;
+		--plaster-alpha: 0.45;
 		--glass: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.05));
 		--edge: rgb(255 255 255 / 0.24);
 		--hair: rgb(255 255 255 / 0.12);

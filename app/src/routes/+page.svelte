@@ -24,6 +24,7 @@
 		total={r?.totalRows}
 		pct={r?.progressPct ?? 0}
 		colors={data.yarnColors}
+		motif={data.motif}
 		empty={!r}
 	/>
 	<div class="hero-in">

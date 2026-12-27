@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -21,11 +22,14 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,17 +78,88 @@ internal fun couleurMaille(rang: Int, c: Int): Int {
     return 0
 }
 
-/** Un rang de tricot : un tracé par couleur. */
-private fun traces(rang: Int): List<Path> {
-    val p = List(4) { Path() }
+/**
+ * Un rang : un tracé par couleur. Au tricot, une maille est un V de deux
+ * jambes ; au crochet, une chaînette (une boucle percée, tracé pair-impair)
+ * sur un petit pilier. Mêmes formes que le site.
+ */
+private fun traces(rang: Int, crochet: Boolean): List<Path> {
+    val p = List(4) { Path().apply { fillType = PathFillType.EvenOdd } }
     for (c in 0 until COLONNES) {
         val x = (c * MAILLE - 1).toFloat()
         p[couleurMaille(rang, c)].apply {
-            moveTo(x, 0f); relativeQuadraticBezierTo(9f, 4f, 9f, 22f); relativeQuadraticBezierTo(-9f, -5f, -9f, -22f); close()
-            moveTo(x + 18, 0f); relativeQuadraticBezierTo(-9f, 4f, -9f, 22f); relativeQuadraticBezierTo(9f, -5f, 9f, -22f); close()
+            if (crochet) {
+                addOval(Rect(x, 0f, x + 18, 8f))
+                addOval(Rect(x + 5, 2.4f, x + 13, 5.6f))
+                moveTo(x + 1.5f, 6.5f); quadraticBezierTo(x + 9, 9.5f, x + 16.5f, 6.5f)
+                lineTo(x + 14.5f, 21f); quadraticBezierTo(x + 9, 23.5f, x + 3.5f, 21f); close()
+            } else {
+                moveTo(x, 0f); relativeQuadraticBezierTo(9f, 4f, 9f, 22f); relativeQuadraticBezierTo(-9f, -5f, -9f, -22f); close()
+                moveTo(x + 18, 0f); relativeQuadraticBezierTo(-9f, 4f, -9f, 22f); relativeQuadraticBezierTo(9f, -5f, 9f, -22f); close()
+            }
         }
     }
     return p
+}
+
+/** Imprimés dessinés sur le tissu (même liste que le site) ; les autres restent unis. */
+private val IMPRIMES = setOf("stripes", "dots", "plaid", "chevron", "floral")
+
+private fun DrawScope.imprime(motif: String, p: List<Color>) {
+    when (motif) {
+        "stripes" -> { var y = 200f; while (y < 640f) { drawRect(p[1], Offset(0f, y), Size(L, 18f)); y += 60f } }
+        "dots" -> for (gy in 0..10) for (gx in 0..37) {
+            drawCircle(p[1], 6f, Offset(gx * 44f + 11, 200 + gy * 44f + 11))
+            drawCircle(p[1], 6f, Offset(gx * 44f + 33, 200 + gy * 44f + 33))
+        }
+        "plaid" -> {
+            var k = 0f
+            while (k < L) {
+                drawRect(p[1].copy(alpha = .45f), Offset(k + 30, 200f), Size(22f, 440f))
+                drawRect(p[2].copy(alpha = .55f), Offset(k + 70, 200f), Size(4f, 440f)); k += 96f
+            }
+            var y = 192f
+            while (y < 640f) {
+                drawRect(p[1].copy(alpha = .45f), Offset(0f, y + 30), Size(L, 22f))
+                drawRect(p[2].copy(alpha = .55f), Offset(0f, y + 70), Size(L, 4f)); y += 96f
+            }
+        }
+        "chevron" -> for (gy in 0..11) {
+            val zig = Path()
+            val y = 200 + gy * 40f
+            zig.moveTo(-2f, y + 30)
+            var x = -2f
+            while (x < L) { zig.lineTo(x + 34, y + 6); zig.lineTo(x + 66, y + 30); x += 64f }
+            drawPath(zig, p[1], style = Stroke(9f))
+        }
+        "floral" -> for (gy in 0..5) for (gx in 0..18) {
+            val ox = gx * 90f
+            val oy = 200 + gy * 90f
+            for ((cx, cy, r) in listOf(Triple(22f, 14f, 7f), Triple(14f, 24f, 7f), Triple(30f, 24f, 7f), Triple(22f, 32f, 7f),
+                Triple(67f, 59f, 6f), Triple(60f, 68f, 6f), Triple(74f, 68f, 6f), Triple(67f, 76f, 6f))) {
+                drawCircle(p[1], r, Offset(ox + cx, oy + cy))
+            }
+            drawCircle(p[2], 5f, Offset(ox + 22, oy + 23)); drawCircle(p[2], 4f, Offset(ox + 67, oy + 67))
+        }
+    }
+}
+
+private val CROCHET_ACIER = arrayOf(0f to Color(0xFFCFD6DE), .5f to Color(0xFFF4F6F8), 1f to Color(0xFF8C96A1))
+
+/** Le crochet, la pointe prise dans le dernier rang, la laine enroulée autour. */
+private fun DrawScope.crochet(laine: Color, vide: Boolean) {
+    val acier = Brush.linearGradient(*CROCHET_ACIER, start = Offset(1180f, 0f), end = Offset(1470f, 0f))
+    drawLine(Color.Black.copy(alpha = .16f), Offset(1186f, 236f), Offset(1462f, -46f), 16f, StrokeCap.Round)
+    drawLine(acier, Offset(1192f, 220f), Offset(1460f, -54f), 13f, StrokeCap.Round)
+    drawPath(Path().apply { moveTo(1290f, 133f); lineTo(1330f, 92f); lineTo(1356f, 118f); lineTo(1316f, 159f); close() },
+        Brush.verticalGradient(*BOIS, startY = 92f, endY = 159f))
+    drawPath(Path().apply { moveTo(1194f, 218f); cubicTo(1188f, 225f, 1178f, 230f, 1170f, 224f); cubicTo(1162f, 218f, 1168f, 210f, 1176f, 208f) },
+        acier, style = Stroke(9f, cap = StrokeCap.Round))
+    if (vide) return
+    rotate(-46f, Offset(1212f, 200f)) { drawOval(laine, Offset(1197f, 193f), Size(30f, 14f), style = Stroke(6f)) }
+    drawPath(Path().apply {
+        moveTo(1226f, 190f); cubicTo(1256f, 160f, 1296f, 170f, 1336f, 120f); cubicTo(1376f, 70f, 1426f, 80f, 1476f, 60f)
+    }, laine, style = Stroke(5f, cap = StrokeCap.Round))
 }
 
 private fun couleur(hex: String): Color? =
@@ -113,22 +188,28 @@ private const val TISSU = "M0 226c200-14 420 12 800 0s560-10 800 2v412H0z"
  * @param laines couleurs des laines du projet ; celles du thème complètent.
  * @param descente baisse l'aiguille d'autant, pour laisser la place au texte.
  * @param fondu ce que le bas du décor rejoint en se fondant.
+ * @param motif imprimé du tissu en couture (stripes, dots, plaid, chevron, floral).
  */
 @Composable
 fun Ouvrage(
     metier: String?, rang: Int, total: Int?, pct: Int, laines: List<String>, vide: Boolean, fondu: Color,
     descente: Dp,
     modifier: Modifier = Modifier,
+    motif: String? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val sombre = cs.background.luminance() < 0.5f
     val couture = metier == "couture"
+    val auCrochet = metier == "crochet"
     val fini = !couture && total != null && rang >= total
     // Lumière dorée quand les derniers rangs arrivent.
     val doree = if (vide) 0f else if (fini || pct >= 100) 1f else max(0f, (pct - 70) / 45f)
     val base = if (sombre) Color(0xFF0D090F) else Color.White
-    val haut = lerp(lerp(base, cs.primary, if (sombre) .12f else .13f), lerp(cs.background, Color(0xFFF3C98F), .45f), doree * .55f)
-    val bas = lerp(lerp(base, cs.primary, .34f), lerp(cs.background, Color(0xFFE8A552), .7f), doree * .55f)
+    // En sombre, un ambre profond : le mur se réchauffe sans s'éclaircir derrière le texte clair.
+    val or1 = if (sombre) Color(0xFF6B4A22) else Color(0xFFF3C98F)
+    val or2 = if (sombre) Color(0xFF8C5A24) else Color(0xFFE8A552)
+    val haut = lerp(lerp(base, cs.primary, if (sombre) .12f else .13f), lerp(cs.background, or1, .45f), doree * .55f)
+    val bas = lerp(lerp(base, cs.primary, .34f), lerp(cs.background, or2, .7f), doree * .55f)
     val soleil = if (sombre) Color(0xFFC9925A) else Color(0xFFFFE9C4)
     val fil = cs.primary.foncee(if (sombre) .66f else .88f)
     val palette = remember(laines, fil) {
@@ -141,7 +222,8 @@ fun Ouvrage(
     }
     val platre = ImageBitmap.imageResource(R.drawable.img_platre)
     val fenetre = ImageBitmap.imageResource(R.drawable.img_fenetre)
-    val motif = remember { arrayOfNulls<List<Path>>(MOTIF) }
+    val motifs = remember(auCrochet) { arrayOfNulls<List<Path>>(MOTIF) }
+    val imprimeTissu = motif?.takeIf { it in IMPRIMES }
     val tissu = remember { PathParser().parsePathString(TISSU).toPath() }
     val doux = CubicBezierEasing(.3f, 0f, .2f, 1f)
     val pose by animateFloatAsState(rang.toFloat(), tween(500, easing = doux), label = "rang")
@@ -154,8 +236,14 @@ fun Ouvrage(
                 val coin = Offset(-400f, -400f)
                 val tout = Size(L + 800, H + 440)
                 drawRect(Brush.linearGradient(listOf(haut, bas), Offset(0f, -200f), Offset(L, 640f)), coin, tout)
+                // Multiply s'efface sur un mur sombre : soft-light, plus doux, y garde le relief (Android 10+).
+                val (fusion, opacite) = when {
+                    !sombre -> BlendMode.Multiply to 1f
+                    android.os.Build.VERSION.SDK_INT >= 29 -> BlendMode.Softlight to .45f
+                    else -> BlendMode.Screen to .12f
+                }
                 for (x in listOf(-1040, 0, 1040)) for (y in listOf(-1000, 0)) {
-                    drawImage(platre, dstOffset = IntOffset(x, y), dstSize = IntSize(1040, 1000), blendMode = BlendMode.Multiply)
+                    drawImage(platre, dstOffset = IntOffset(x, y), dstSize = IntSize(1040, 1000), alpha = opacite, blendMode = fusion)
                 }
                 drawImage(
                     fenetre, dstOffset = IntOffset(690, -330), dstSize = IntSize(1024, 960), alpha = if (sombre) .2f else .7f,
@@ -167,6 +255,7 @@ fun Ouvrage(
             scene(descente.toPx()) {
                 if (couture && !vide) {
                     drawPath(tissu, palette[0])
+                    if (imprimeTissu != null) clipPath(tissu) { imprime(imprimeTissu, palette) }
                     drawPath(tissu, Brush.horizontalGradient(*PLIS, startX = 0f, endX = L))
                     drawLine(Color.White.copy(alpha = .45f), Offset(0f, 330f), Offset(L, 330f), 2f,
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 10f)))
@@ -192,7 +281,7 @@ fun Ouvrage(
                                 Size(L, (rang + 1f - dernier) * RANG + if (rang > VISIBLES) 0 else 4))
                             for (r in rang + 1 downTo max(1, rang + 1 - VISIBLES)) translate(top = -r * RANG.toFloat()) {
                                 val k = r % MOTIF
-                                val t = motif[k] ?: traces(k).also { motif[k] = it }
+                                val t = motifs[k] ?: traces(k, auCrochet).also { motifs[k] = it }
                                 t.forEachIndexed { i, trace -> drawPath(trace, palette[i]) }
                             }
                         }
@@ -201,10 +290,11 @@ fun Ouvrage(
                             Offset(0f, 226f), Size(L, min(26f, fin - 226)))
                     }
                 }
-                translate(aiguille) {
+                if (auCrochet) translate(aiguille) { crochet(palette[0], vide) }
+                else translate(aiguille) {
                     drawRect(Color.Black.copy(alpha = .18f), Offset(0f, 224f), Size(L, 8f))
                     drawRect(Brush.verticalGradient(*BOIS, startY = 208f, endY = 224f), Offset(-20f, 208f), Size(L + 20, 16f))
-                    if (!vide && metier != "crochet") for (c in 0 until COLONNES) {
+                    if (!vide) for (c in 0 until COLONNES) {
                         val x = c * MAILLE + 5f
                         val boucle = Path().apply {
                             moveTo(x, 230f); lineTo(x, 210f); cubicTo(x, 202f, x + 7, 202f, x + 7, 210f); lineTo(x + 7, 230f)

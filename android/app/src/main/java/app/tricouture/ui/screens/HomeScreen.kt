@@ -135,6 +135,7 @@ private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, hauteur:
     Box(Modifier.fillMaxWidth().height(hauteur)) {
         Ouvrage(
             r?.str("craft"), row, total, pct, d.strs("yarnColors"), vide = r == null, fondu = cs.background,
+            motif = d.str("motif"),
             // Le compteur tient sur 200 dp ; l'aiguille est au tiers du décor.
             descente = (haut + 224.dp - hauteur * 0.35f).coerceAtLeast(0.dp),
             modifier = Modifier.fillMaxSize(),
