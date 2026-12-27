@@ -4,6 +4,9 @@ import { fabrics, patterns, projectFabrics, projects, projectYarns, yarns } from
 import { notAdventSecret, visibleTo } from '$lib/server/access';
 import type { PageServerLoad } from './$types';
 
+// In-progress projects the dashboard switches between.
+const MAX_WIPS = 5;
+
 export const load: PageServerLoad = async ({ locals }) => {
 	const uid = locals.user!.id;
 
@@ -31,15 +34,16 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.select({ n: sql<number>`count(*)::int` })
 			.from(projects)
 			.where(and(eq(projects.ownerId, uid), eq(projects.status, 'monte'))),
-		// "Pick up where you left off": last touched in-progress project the
-		// person can edit (so the one-tap +1 row is allowed).
+		// "Pick up where you left off": the in-progress projects the person can
+		// edit (so the one-tap +1 row is allowed), last touched first; the
+		// dashboard switches between them.
 		db
 			.select(projectCols)
 			.from(projects)
 			.leftJoin(patterns, eq(projects.patternId, patterns.id))
 			.where(and(visibleTo(uid, 'project', projects.ownerId, projects.id, true), eq(projects.status, 'monte')))
 			.orderBy(desc(projects.updatedAt))
-			.limit(1),
+			.limit(MAX_WIPS),
 		db
 			.select(projectCols)
 			.from(projects)
@@ -70,18 +74,19 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.limit(6)
 	]);
 
+	const wips = await Promise.all(resumeRows.map(async (p) => ({ ...p, ...(await materialColors(p.id, p.craft)) })));
 	const resume = resumeRows[0] ?? null;
-	const { colors, motif } = resume ? await materialColors(resume.id, resume.craft) : { colors: [], motif: null };
 	return {
 		patternCount,
 		yarnCount,
 		wip: wipRows[0]?.n ?? 0,
+		wips,
+		// The first of them, as before (apps not updated yet read these):
+		// `yarnColors` holds the fabric's colours when the piece is sewn.
 		resume,
-		// Kept as `yarnColors` (the Android app reads it): the fabric's colours
-		// when the piece is sewn.
-		yarnColors: colors,
-		motif,
-		recentProjects: recentProjects.filter((p) => p.id !== resume?.id).slice(0, 6),
+		yarnColors: wips[0]?.colors ?? [],
+		motif: wips[0]?.motif ?? null,
+		recentProjects: recentProjects.filter((p) => !wips.some((w) => w.id === p.id)).slice(0, 6),
 		deadlines,
 		recentPatterns
 	};
