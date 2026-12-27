@@ -1,4 +1,7 @@
 <script lang="ts">
+	import platre from '$lib/img/platre.webp';
+	import fenetre from '$lib/img/fenetre.webp';
+
 	// The piece being made, edge to edge: real knit rows hanging from the
 	// needle (one more per counted row), or a seam running through the cloth
 	// for sewing, which has no rows. Decorative: the numbers are in the page.
@@ -90,10 +93,13 @@
 		<linearGradient id="ov-fold" x2="1"><stop stop-opacity=".22" /><stop offset=".12" stop-opacity="0" /><stop offset=".3" stop-opacity=".12" /><stop offset=".44" stop-color="#fff" stop-opacity=".14" /><stop offset=".56" stop-opacity=".02" /><stop offset=".7" stop-opacity=".14" /><stop offset=".84" stop-color="#fff" stop-opacity=".1" /><stop offset="1" stop-opacity=".2" /></linearGradient>
 		<linearGradient id="ov-shade" x2="0" y2="1"><stop stop-opacity=".38" /><stop offset="1" stop-opacity="0" /></linearGradient>
 		<pattern id="ov-weave" width="8" height="8" patternUnits="userSpaceOnUse"><path fill="#fff" opacity=".07" d="M0 0h4v4H0zM4 4h4v4H4z" /><path fill="#000" opacity=".08" d="M4 0h4v4H4zM0 4h4v4H0z" /></pattern>
+		<pattern id="ov-plaster" width="1040" height="1000" patternUnits="userSpaceOnUse"><image href={platre} width="1040" height="1000" /></pattern>
+		<mask id="ov-window"><image href={fenetre} x="690" y="-330" width="1024" height="960" /></mask>
 		<clipPath id="ov-cut"><path d="M0 226H1600V640H0z" /></clipPath>
 	</defs>
 	<path fill="url(#ov-wall)" d="M0-200H1600V640H0z" />
-	<path class="beams" fill="var(--s3)" d="M825-200h130L650 240H520zM975-200h130L800 240H670zM1345-200h130L1170 240H1040zM1495-200h130L1320 240H1190z" />
+	<path class="plaster" fill="url(#ov-plaster)" d="M0-200H1600V640H0z" />
+	<path class="beams" fill="var(--s3)" mask="url(#ov-window)" d="M0-200H1600V640H0z" />
 
 	{#if sewing && !empty}
 		<g style={`color:${palette[0]}`}>
@@ -143,6 +149,9 @@
 		height: 528px;
 		overflow: visible;
 		pointer-events: none;
+	}
+	.plaster {
+		mix-blend-mode: multiply;
 	}
 	.beams {
 		opacity: var(--beam);
