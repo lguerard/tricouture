@@ -1,14 +1,69 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
-	import { withFeedback } from '$lib/feedback';
 	import { statusLabel, craftLabel } from '$lib/labels';
 	import { formatDeadline, daysFromToday } from '$lib/format';
 	import { mediaUrl } from '$lib/media';
 	import { t } from '$lib/i18n';
 	import Ouvrage from '$lib/components/Ouvrage.svelte';
+	import { invalidateAll } from '$app/navigation';
+	import { onMount, untrack } from 'svelte';
+	import { toasts } from '$lib/toast.svelte';
+	import { progressFrom, sendRow } from '$lib/rows';
 	let { data } = $props();
 	const locale = $derived(data.locale);
-	const r = $derived(data.resume);
+
+	// The projects on the needles, switched between from the hero. A local
+	// copy, so a tap on "+1 row" shows at once (optimistic) and is taken back
+	// if the server refuses it; the page reloads its data once no tap is on
+	// its way, which also brings the server's order back.
+	type Wip = (typeof data.wips)[number];
+	let wips = $state<Wip[]>(untrack(() => data.wips.map((w) => ({ ...w }))));
+	let pending = $state(0);
+	$effect(() => {
+		const fresh = data.wips;
+		if (untrack(() => pending) === 0) wips = fresh.map((w) => ({ ...w }));
+	});
+	let selectedId = $state<string | null>(null);
+	const SELECTED = 'dash.wip';
+	onMount(() => {
+		try {
+			selectedId = localStorage.getItem(SELECTED);
+		} catch {
+			/* storage blocked: the most recent one */
+		}
+	});
+	const r = $derived(wips.find((w) => w.id === selectedId) ?? wips[0] ?? null);
+	function pick(id: string) {
+		selectedId = id;
+		try {
+			localStorage.setItem(SELECTED, id);
+		} catch {
+			/* storage blocked: for this visit only */
+		}
+	}
+	function shift(by: number) {
+		if (!r || wips.length < 2) return;
+		const i = wips.findIndex((w) => w.id === r.id);
+		pick(wips[(i + by + wips.length) % wips.length].id);
+	}
+	function apply(id: string, delta: number) {
+		const w = wips.find((x) => x.id === id);
+		if (!w) return;
+		w.currentRow = Math.max(0, w.currentRow + delta);
+		w.progressPct = progressFrom(w.currentRow, w.totalRows, w.progressPct);
+	}
+	async function step(delta: number) {
+		const p = r;
+		if (!p || (delta < 0 && p.currentRow === 0)) return;
+		apply(p.id, delta);
+		pending++;
+		const ok = await sendRow(p.id, delta);
+		if (!ok) {
+			apply(p.id, -delta);
+			toasts.push({ kind: 'error', key: 'toast.error' }, 6000);
+		}
+		pending--;
+		if (pending === 0) void invalidateAll();
+	}
 	const today = $derived(
 		new Date().toLocaleDateString(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 	);
@@ -23,7 +78,8 @@
 		row={r?.currentRow ?? 0}
 		total={r?.totalRows}
 		pct={r?.progressPct ?? 0}
-		colors={data.yarnColors}
+		colors={r?.colors ?? []}
+		motif={r?.motif}
 		empty={!r}
 	/>
 	<div class="hero-in">
@@ -32,6 +88,24 @@
 				<p class="hello">{t(locale, 'dash.hello', { name: data.user?.displayName ?? '' })} <span class="date">{today}</span></p>
 				{#if r}
 					<h1 class="hero-title"><a href={`/projects/${r.id}`}>{r.title}</a></h1>
+					{#if wips.length > 1}
+						<nav class="wips" aria-label={t(locale, 'dash.wips')}>
+							<button type="button" class="arrow" onclick={() => shift(-1)} aria-label={t(locale, 'dash.prevWip')}>‹</button>
+							{#each wips as w (w.id)}
+								<button
+									type="button"
+									class="pill"
+									class:on={w.id === r.id}
+									aria-current={w.id === r.id}
+									title={w.title}
+									aria-label={w.title}
+									style:--pill={w.colors[0] ?? 'var(--accent)'}
+									onclick={() => pick(w.id)}
+								></button>
+							{/each}
+							<button type="button" class="arrow" onclick={() => shift(1)} aria-label={t(locale, 'dash.nextWip')}>›</button>
+						</nav>
+					{/if}
 				{:else}
 					<h1>{t(locale, 'dash.none')}</h1>
 				{/if}
@@ -66,18 +140,19 @@
 			{:else if sewing}
 				<a class="cta" href={`/projects/${r.id}`}>{t(locale, 'dash.open')}</a>
 			{:else}
-				<form method="POST" action={`/projects/${r.id}?/row`} use:enhance={withFeedback()}>
+				<!-- Without scripts the forms post as before; with them, step() counts at once. -->
+				<form method="POST" action={`/projects/${r.id}?/row`} onsubmit={(e) => { e.preventDefault(); void step(-1); }}>
 					<input type="hidden" name="delta" value="-1" /><input type="hidden" name="from" value="dashboard" />
 					<button type="submit" class="side" disabled={r.currentRow === 0} aria-label={t(locale, 'dash.removeRow')} title={t(locale, 'dash.removeRow')}>−</button>
 				</form>
 				{#if done}
 					<a class="cta" href={`/projects/${r.id}`}>{t(locale, 'dash.open')}</a>
 				{:else}
-					<form class="grow" method="POST" action={`/projects/${r.id}?/row`} use:enhance={withFeedback()}>
+					<form class="grow" method="POST" action={`/projects/${r.id}?/row`} onsubmit={(e) => { e.preventDefault(); void step(1); }}>
 						<input type="hidden" name="delta" value="1" /><input type="hidden" name="from" value="dashboard" />
 						<button type="submit" class="cta" aria-label={t(locale, 'projects.detail.addRow')}>+ {t(locale, 'dash.oneRow')}</button>
 					</form>
-					<a class="side wide" href={`/projects/${r.id}`}>{t(locale, 'dash.open')}</a>
+					<a class="side wide" href={`/projects/${r.id}/focus`}>{t(locale, 'focus.title')}</a>
 				{/if}
 			{/if}
 		</div>
@@ -437,5 +512,37 @@
 		.hero-in {
 			padding: 24px 24px 64px;
 		}
+	}
+	.wips {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		margin-top: 0.4rem;
+	}
+	.wips .arrow {
+		min-height: 0;
+		width: 1.9rem;
+		height: 1.9rem;
+		padding: 0;
+		border-radius: 50%;
+		border: 1px solid var(--hair);
+		background: var(--glass);
+		color: var(--text);
+		font-size: 1.1rem;
+		line-height: 1;
+	}
+	.wips .pill {
+		min-height: 0;
+		width: 0.85rem;
+		height: 0.85rem;
+		padding: 0;
+		border-radius: 999px;
+		border: 2px solid color-mix(in srgb, var(--pill) 60%, var(--text));
+		background: color-mix(in srgb, var(--pill) 35%, transparent);
+		transition: width 0.25s ease, background 0.25s ease;
+	}
+	.wips .pill.on {
+		width: 1.9rem;
+		background: var(--pill);
 	}
 </style>

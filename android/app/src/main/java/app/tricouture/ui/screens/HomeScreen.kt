@@ -20,6 +20,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Dp
@@ -112,7 +120,19 @@ private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, hauteur:
     val nav = LocalNav.current
     val cs = MaterialTheme.colorScheme
     val locale by Session.locale.collectAsState()
-    val r = d.obj("resume")
+    val context = LocalContext.current
+    // Les projets en cours (jusqu'à 5), d'un geste sur le compteur ou d'une pastille.
+    // Un serveur pas encore à jour n'envoie que « resume ».
+    val wips = d.objs("wips").ifEmpty { listOfNotNull(d.obj("resume")) }
+    val prefs = remember { context.getSharedPreferences("home", android.content.Context.MODE_PRIVATE) }
+    var selected by rememberSaveable { mutableStateOf(prefs.getString("wip", null)) }
+    fun pick(wid: String?) { selected = wid; prefs.edit().putString("wip", wid).apply() }
+    val r = wips.firstOrNull { it.str("id") == selected } ?: wips.firstOrNull()
+    fun shift(by: Int) {
+        if (r == null || wips.size < 2) return
+        val i = wips.indexOf(r)
+        pick(wips[Math.floorMod(i + by, wips.size)].str("id"))
+    }
     val id = r?.str("id")
     val row = r?.int("currentRow") ?: 0
     val total = r?.int("totalRows")?.takeIf { it > 0 }
@@ -123,7 +143,7 @@ private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, hauteur:
     fun step(delta: Int) {
         // Affichage immédiat, le site confirme ensuite.
         page.patch { data ->
-            data.obj("resume")?.let { pr ->
+            (data.objs("wips") + listOfNotNull(data.obj("resume"))).filter { it.str("id") == id }.forEach { pr ->
                 val n = ((pr.int("currentRow") ?: 0) + delta).coerceAtLeast(0)
                 pr.addProperty("currentRow", n)
                 val t = pr.int("totalRows")
@@ -134,7 +154,9 @@ private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, hauteur:
     }
     Box(Modifier.fillMaxWidth().height(hauteur)) {
         Ouvrage(
-            r?.str("craft"), row, total, pct, d.strs("yarnColors"), vide = r == null, fondu = cs.background,
+            r?.str("craft"), row, total, pct, r?.strs("colors")?.ifEmpty { null } ?: d.strs("yarnColors"),
+            vide = r == null, fondu = cs.background,
+            motif = if (r?.has("colors") == true) r?.str("motif") else d.str("motif"),
             // Le compteur tient sur 200 dp ; l'aiguille est au tiers du décor.
             descente = (haut + 224.dp - hauteur * 0.35f).coerceAtLeast(0.dp),
             modifier = Modifier.fillMaxSize(),
@@ -158,9 +180,36 @@ private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, hauteur:
             if (r == null) {
                 Text(tr("dash.none"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineLarge)
                 Text(tr("app.home.emptyHint"), Modifier.padding(top = 8.dp).widthIn(max = 420.dp), style = MaterialTheme.typography.bodyLarge)
-            } else Column(Modifier.fillMaxWidth().clickable { nav.navigate("project/$id") }) {
+            } else Column(
+                Modifier.fillMaxWidth()
+                    .pointerInput(wips.size) {
+                        // Un glissement horizontal passe au projet voisin.
+                        var dx = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { dx = 0f },
+                            onDragEnd = { if (dx < -80) shift(1) else if (dx > 80) shift(-1) },
+                        ) { _, amount -> dx += amount }
+                    }
+                    .clickable { nav.navigate("project/$id") },
+            ) {
                 Text(r.str("title").orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (wips.size > 1) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    for (w in wips) {
+                        val on = w.str("id") == id
+                        val teinte = w.strs("colors").firstOrNull()?.let { hex ->
+                            runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
+                        } ?: cs.primary
+                        Box(
+                            Modifier.height(14.dp).width(if (on) 30.dp else 14.dp).clip(CircleShape)
+                                .background(if (on) teinte else teinte.copy(alpha = .35f))
+                                .border(2.dp, teinte, CircleShape)
+                                .clickable { pick(w.str("id")) }
+                                .semantics { contentDescription = w.str("title").orEmpty() },
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(if (sewing) "$pct%" else "$row", style = MaterialTheme.typography.displayLarge.copy(
                         fontSize = 88.sp, lineHeight = 88.sp, letterSpacing = (-0.02).em), maxLines = 1)

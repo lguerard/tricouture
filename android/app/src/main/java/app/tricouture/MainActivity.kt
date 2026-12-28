@@ -65,6 +65,21 @@ class MainActivity : ComponentActivity() {
         readIntent(intent)
     }
 
+    // Mode focus : les boutons de volume comptent les rangs quand l'option est active.
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val delta = when (event.keyCode) {
+            android.view.KeyEvent.KEYCODE_VOLUME_UP -> 1
+            android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> -1
+            else -> 0
+        }
+        val handler = app.tricouture.data.VolumeKeys.handler
+        if (delta != 0 && handler != null) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) handler(delta)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
