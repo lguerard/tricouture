@@ -87,7 +87,7 @@ class PageModel : ViewModel() {
                 _redirect.value = e.location
             } catch (e: KitException) {
                 // Pas de réseau : la dernière version gardée, avec les rangs en attente.
-                val kept = if (e.status == 0) app.tricouture.data.Offline.cached(path, query) else null
+                val kept = if (app.tricouture.data.Offline.unreachable(e)) app.tricouture.data.Offline.cached(path, query) else null
                 if (kept != null) {
                     app.tricouture.data.Offline.applyPending(kept)
                     _data.value = kept
@@ -106,7 +106,10 @@ class PageModel : ViewModel() {
      * plus tard s'il n'y a pas de réseau. À coupler avec [patch] pour l'affichage.
      */
     fun countRow(projectId: String, delta: Int, onError: (String) -> Unit = {}) {
-        viewModelScope.launch { app.tricouture.data.Offline.countRow(projectId, delta, onError) }
+        app.tricouture.data.Offline.count(projectId, delta) { message ->
+            onError(message)
+            reload() // refusé : on revient au compte du serveur
+        }
     }
 
     /** Remplace les données affichées (mise à jour locale, sans recharger). */
