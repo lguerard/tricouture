@@ -38,8 +38,10 @@ fun PatternsScreen(presetTag: String = "", onBack: (() -> Unit)? = null) {
     var craft by rememberSaveable { mutableStateOf("") }
     var scope by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf(presetTag) }
+    var feasible by rememberSaveable { mutableStateOf(false) }
     var pageNum by rememberSaveable { mutableIntStateOf(1) }
-    val query = mapOf("q" to q, "craft" to craft, "scope" to scope, "tag" to tag, "page" to pageNum.toString())
+    val query = mapOf("q" to q, "craft" to craft, "scope" to scope, "tag" to tag,
+        "feasible" to if (feasible) "1" else "", "page" to pageNum.toString())
     val page = rememberPage("/patterns", query)
     val data by page.data.collectAsState()
     var menu by remember { mutableStateOf(false) }
@@ -116,6 +118,7 @@ fun PatternsScreen(presetTag: String = "", onBack: (() -> Unit)? = null) {
                     scope.isNotEmpty(),
                     listOf("" to tr("patterns.list.allScope"), "mine" to tr("patterns.list.mine"), "shared" to tr("patterns.list.sharedWithMe")),
                 ) { scope = it; pageNum = 1 }
+                FilterChip(feasible, onClick = { feasible = !feasible; pageNum = 1 }, label = { Text(tr("patterns.feasible")) })
                 FilterMenu(
                     tag.ifEmpty { tr("patterns.list.allTags") },
                     tag.isNotEmpty(),

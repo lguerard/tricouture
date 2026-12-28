@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { withFeedback } from '$lib/feedback';
 	import { page } from '$app/stores';
-	import { craftLabel, CRAFTS, difficultyLabel } from '$lib/labels';
+	import { craftLabel, CRAFTS, difficultyLabel, YARN_WEIGHTS } from '$lib/labels';
 	import { t } from '$lib/i18n';
 	let { data, form } = $props();
 	const locale = $derived(data.locale);
@@ -129,6 +129,14 @@
 				<label for="gaugeRows">{t(locale, 'patterns.new.gaugeRowsLabel')}</label>
 				<input id="gaugeRows" name="gaugeRows" type="number" min="0" />
 			</div>
+		</div>
+
+		<div class="field">
+			<label for="yarnWeight">{t(locale, 'patterns.yarnWeight')}</label>
+			<select id="yarnWeight" name="yarnWeight">
+				<option value="">{t(locale, 'patterns.yarnWeightAuto')}</option>
+				{#each YARN_WEIGHTS as w}<option value={w}>{w}</option>{/each}
+			</select>
 		</div>
 
 		<div class="field">

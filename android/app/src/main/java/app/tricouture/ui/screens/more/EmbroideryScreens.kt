@@ -11,6 +11,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +34,7 @@ import androidx.core.content.FileProvider
 import app.tricouture.data.*
 import app.tricouture.ui.LocalNav
 import app.tricouture.ui.components.*
+import com.google.gson.JsonNull
 import com.google.gson.JsonObject
 import kotlinx.coroutines.launch
 import java.io.File
@@ -52,6 +54,7 @@ fun EmbroideryScreen() {
     val page = rememberPage("/embroidery")
     val toast = rememberToast()
     var renaming by remember { mutableStateOf<JsonObject?>(null) }
+    var linking by remember { mutableStateOf<JsonObject?>(null) }
     var deleting by remember { mutableStateOf<JsonObject?>(null) }
 
     fun sharePes(d: JsonObject) {
@@ -79,6 +82,7 @@ fun EmbroideryScreen() {
     }) { padding ->
         PageBody(page, Modifier.padding(padding)) { data ->
             val designs = data.objs("designs")
+            val choices = data.objs("projectChoices")
             LazyColumn(contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { Text(tr("embroidery.library"), style = MaterialTheme.typography.titleMedium) }
                 if (designs.isEmpty()) item { EmptyState(tr("embroidery.libraryEmpty"), emoji = "🪡") }
@@ -97,6 +101,10 @@ fun EmbroideryScreen() {
                                         Box(Modifier.size(12.dp).clip(CircleShape).background(Color(PEC_THREAD_COLORS[i] ?: 0xFF888888)))
                                     }
                                 }
+                                choices.firstOrNull { it.str("id") == d.str("projectId") }?.let { p ->
+                                    Text(tr("embroidery.project") + " : " + p.str("title").orEmpty(), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                                 FilledTonalButton(onClick = { sharePes(d) }) { Text("📤 " + tr("embroidery.share")) }
                             }
                             Box {
@@ -106,6 +114,8 @@ fun EmbroideryScreen() {
                                     if (d.str("source") != "import") DropdownMenuItem(text = { Text(tr("embroidery.edit")) }, onClick = {
                                         menu = false; nav.navigate("embroidery/editor?edit=${d.str("id")}")
                                     })
+                                    if (choices.isNotEmpty()) DropdownMenuItem(text = { Text(tr("embroidery.project") + "…") },
+                                        onClick = { menu = false; linking = d })
                                     DropdownMenuItem(text = { Text(tr("embroidery.rename")) }, onClick = { menu = false; renaming = d })
                                     DropdownMenuItem(text = { Text(tr("embroidery.delete"), color = MaterialTheme.colorScheme.error) },
                                         onClick = { menu = false; deleting = d })
@@ -132,6 +142,35 @@ fun EmbroideryScreen() {
                 }, enabled = title.isNotBlank()) { Text(tr("app.save")) }
             },
             dismissButton = { TextButton(onClick = { renaming = null }) { Text(tr("app.cancel")) } },
+        )
+    }
+    // Le projet pour lequel l'écusson est brodé (il s'affiche sur sa fiche), ou aucun.
+    linking?.let { d ->
+        val data by page.data.collectAsState()
+        fun link(projectId: String?) {
+            linking = null
+            if (projectId == d.str("projectId")) return
+            page.run(onError = toast) {
+                Session.kit.api("PATCH", "/api/embroidery/${d.str("id")}", JsonObject().apply {
+                    if (projectId == null) add("projectId", JsonNull.INSTANCE) else addProperty("projectId", projectId)
+                })
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { linking = null },
+            title = { Text(tr("embroidery.project")) },
+            text = {
+                LazyColumn {
+                    val options = listOf<Pair<String?, String>>(null to "—") + data?.objs("projectChoices").orEmpty().map { it.str("id") to it.str("title").orEmpty() }
+                    items(options) { (pid, title) ->
+                        Row(Modifier.fillMaxWidth().clickable { link(pid) }, verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = pid == d.str("projectId"), onClick = { link(pid) })
+                            Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { linking = null }) { Text(tr("app.cancel")) } },
         )
     }
     deleting?.let { d ->
