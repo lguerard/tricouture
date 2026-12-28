@@ -14,6 +14,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.google.gson.JsonObject
 import app.tricouture.data.*
 import app.tricouture.ui.LocalNav
 import app.tricouture.ui.components.*
@@ -43,6 +46,7 @@ fun StatsScreen() {
                     Big(s.str("hoursThisYear").orEmpty(), tr("stats.hoursThisYear"), Modifier.weight(1f))
                     Big((s.str("savingsThisYearEur") ?: "0") + " €", tr("stats.savingsThisYear"), Modifier.weight(1f), LocalStatusColors.current.ok)
                 }
+                d.obj("activity")?.let { YearActivity(s.int("year") ?: java.time.Year.now().value, it) }
                 Text(tr("stats.lifetimeCounters"), style = MaterialTheme.typography.titleMedium)
                 listOf(
                     s.str("finishedLifetime") to tr("stats.finishedLifetime"),
@@ -183,6 +187,60 @@ fun AdminUsersScreen() {
                     }
                 }
             }
+        }
+    }
+}
+
+
+/** Mon année en mailles : la carte des jours actifs et la répartition, comme sur le site. */
+@Composable
+private fun YearActivity(year: Int, a: JsonObject) {
+    val cs = MaterialTheme.colorScheme
+    val days = a.objs("days").associateBy { it.str("date").orEmpty() }
+    val max = (a.objs("days").maxOfOrNull { it.int("minutes") ?: 0 } ?: 0).coerceAtLeast(1)
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("year.activity"), style = MaterialTheme.typography.titleMedium)
+            Text(tr("year.activityLine", "days" to (a.int("activeDays") ?: 0), "streak" to (a.int("streak") ?: 0)),
+                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            val first = java.time.LocalDate.of(year, 1, 1)
+            val lead = first.dayOfWeek.value - 1 // lundi = 0
+            val count = first.lengthOfYear()
+            val weeks = (lead + count + 6) / 7
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+                val cell = minOf(size.width / weeks, size.height / 7f)
+                for (i in 0 until count) {
+                    val date = first.plusDays(i.toLong())
+                    val k = i + lead
+                    val d = days[date.toString()]
+                    val ratio = if (d == null) 0f else maxOf((d.int("minutes") ?: 0).toFloat() / max,
+                        if ((d.int("finished") ?: 0) > 0) .75f else 0f, if ((d.int("rows") ?: 0) > 0) .2f else 0f)
+                    val alpha = if (d == null) .08f else listOf(.3f, .52f, .75f, 1f)[when { ratio > .75f -> 3; ratio > .5f -> 2; ratio > .25f -> 1; else -> 0 }]
+                    drawRoundRect(cs.primary.copy(alpha = alpha), androidx.compose.ui.geometry.Offset((k / 7) * cell, (k % 7) * cell),
+                        androidx.compose.ui.geometry.Size(cell * .8f, cell * .8f), androidx.compose.ui.geometry.CornerRadius(cell * .2f))
+                }
+            }
+            @Composable
+            fun bars(title: String, rows: List<Pair<String, Int>>, unit: String) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                if (rows.isEmpty()) Text(tr("year.none"), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                val top = (rows.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
+                for ((label, n) in rows) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(label, Modifier.width(96.dp), maxLines = 1)
+                    Box(Modifier.weight(1f)) {
+                        Box(Modifier.fillMaxWidth(n.toFloat() / top).height(10.dp).background(cs.primary, RoundedCornerShape(50)))
+                    }
+                    Text("$n$unit", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            bars(tr("year.byCraft"), a.objs("crafts").map {
+                val c = it.str("craft").orEmpty()
+                (if (c == "autre") tr("year.other") else craftLabel(c)) to (it.int("n") ?: 0)
+            }, "")
+            bars(tr("year.byFiber"), a.objs("fibers").take(6).map {
+                val f = it.str("family").orEmpty()
+                (if (f == "autre") tr("year.other") else f) to (it.int("meters") ?: 0)
+            }, " m")
         }
     }
 }

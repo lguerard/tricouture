@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { YARN_WEIGHTS } from '$lib/labels';
 	import { enhance } from '$app/forms';
 	import { withFeedback } from '$lib/feedback';
 	import { craftLabel, CRAFTS, difficultyLabel } from '$lib/labels';
@@ -88,6 +89,14 @@
 				<label for="gaugeRows">{t(locale, 'patterns.new.gaugeRowsLabel')}</label>
 				<input id="gaugeRows" name="gaugeRows" type="number" min="0" value={p.gaugeRows ?? ''} />
 			</div>
+		</div>
+
+		<div class="field">
+			<label for="yarnWeight">{t(locale, 'patterns.yarnWeight')}</label>
+			<select id="yarnWeight" name="yarnWeight" value={p.yarnWeight ?? ''}>
+				<option value="">{t(locale, 'patterns.yarnWeightAuto')}</option>
+				{#each YARN_WEIGHTS as w}<option value={w}>{w}</option>{/each}
+			</select>
 		</div>
 
 		<div class="field">

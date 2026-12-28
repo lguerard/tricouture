@@ -138,6 +138,9 @@ export const patterns = pgTable(
 		gaugeStitches: real('gauge_stitches'), // stitches / 10cm
 		gaugeRows: real('gauge_rows'), // rows / 10cm
 		yardageRequired: integer('yardage_required'), // meters required
+		// Yarn weight the pattern calls for (a YARN_WEIGHTS code: dk, aran…);
+		// guessed from the gauge when empty. Used to find stash yarn that fits.
+		yarnWeight: varchar('yarn_weight', { length: 40 }),
 		tags: jsonb('tags').$type<string[]>().notNull().default([]),
 		notes: text('notes'),
 		isShared: boolean('is_shared').notNull().default(false),
@@ -377,6 +380,8 @@ export const projects = pgTable(
 		recipientId: uuid('recipient_id').references(() => recipients.id, { onDelete: 'set null' }),
 		location: varchar('location', { length: 160 }), // where the WIP is stored
 		notes: text('notes'),
+		// Washing and care advice, printed on the piece's label.
+		careInstructions: text('care_instructions'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 		finishedAt: timestamp('finished_at', { withTimezone: true }),
@@ -655,6 +660,8 @@ export const embroideryDesigns = pgTable(
 		widthMm: real('width_mm').notNull(),
 		heightMm: real('height_mm').notNull(),
 		stitchCount: integer('stitch_count').notNull(),
+		// The project the patch is for (shown on the project page).
+		projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 	},

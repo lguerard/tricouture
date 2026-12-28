@@ -8,7 +8,13 @@
 	import { craftLabel, difficultyLabel } from '$lib/labels';
 	import { t } from '$lib/i18n';
 	import { tagStyle } from '$lib/tagColor';
+	import { adjustCount, sizeChangePct } from '$lib/matching';
 	let { data, form } = $props();
+
+	// Gauge calculator: my gauge against the pattern's.
+	let mySt = $state<number | null>(null);
+	let myRows = $state<number | null>(null);
+	let count = $state<number | null>(null);
 	const locale = $derived(data.locale);
 	const p = $derived(data.pattern);
 	// File whose deletion waits for a second click.
@@ -218,6 +224,52 @@
 			</dl>
 			{#if p.notes}<p class="notes">{p.notes}</p>{/if}
 		</section>
+
+		{#if p.craft !== 'couture'}
+			<section class="card match">
+				<h2>{t(locale, 'match.title')}</h2>
+				{#if data.weight}
+					<p class="muted small">
+						{t(locale, p.yarnWeight ? 'match.weight' : 'match.weightGuess', { w: data.weight })}{p.yardageRequired ? ' · ' + t(locale, 'match.need', { n: p.yardageRequired }) : ''}
+					</p>
+				{/if}
+				{#if data.fits.length}
+					<ul>
+						{#each data.fits as y (y.id)}
+							<li>
+								{#if y.colorHex}<span class="dot" style:background={y.colorHex}></span>{/if}
+								<span class="name">{y.label || '—'} <span class="muted small">{y.weight ?? ''}{y.meters != null ? ' · ' + t(locale, 'match.meters', { n: y.meters }) : ''}</span></span>
+								<span class="fit fit-{y.fit}">{t(locale, `match.${y.fit}`)}</span>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="muted">{t(locale, 'match.none')}</p>
+				{/if}
+			</section>
+
+			<section class="card gauge">
+				<h2>{t(locale, 'gauge.title')}</h2>
+				{#if p.gaugeStitches || p.gaugeRows}
+					<p class="muted small">{t(locale, 'gauge.help')}</p>
+					<div class="gauge-grid">
+						<label>{t(locale, 'gauge.mineStitches')} <input type="number" min="1" step="0.5" bind:value={mySt} placeholder={String(p.gaugeStitches ?? '')} /></label>
+						<label>{t(locale, 'gauge.mineRows')} <input type="number" min="1" step="0.5" bind:value={myRows} placeholder={String(p.gaugeRows ?? '')} /></label>
+						<label>{t(locale, 'gauge.count')} <input type="number" min="1" bind:value={count} placeholder="100" /></label>
+					</div>
+					{#if mySt && p.gaugeStitches}
+						{@const pct = sizeChangePct(p.gaugeStitches, mySt)}
+						<p>{pct > 0 ? t(locale, 'gauge.bigger', { n: pct }) : pct < 0 ? t(locale, 'gauge.smaller', { n: -pct }) : t(locale, 'gauge.same')}</p>
+						{#if count}<p><strong>{t(locale, 'gauge.castOn', { n: adjustCount(count, p.gaugeStitches, mySt) })}</strong></p>{/if}
+					{/if}
+					{#if myRows && p.gaugeRows && count}
+						<p><strong>{t(locale, 'gauge.knitRows', { n: adjustCount(count, p.gaugeRows, myRows) })}</strong></p>
+					{/if}
+				{:else}
+					<p class="muted">{t(locale, 'gauge.noGauge')}</p>
+				{/if}
+			</section>
+		{/if}
 
 		<section class="files">
 			{#if data.files.length === 0}
@@ -582,5 +634,52 @@
 		.cols {
 			grid-template-columns: 1fr;
 		}
+	}
+	.match ul {
+		list-style: none;
+		margin: 0.5rem 0 0;
+		padding: 0;
+		display: grid;
+		gap: 0.4rem;
+	}
+	.match li {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.match .name {
+		flex: 1;
+	}
+	.match .dot {
+		width: 1rem;
+		height: 1rem;
+		border-radius: 50%;
+		border: 1px solid var(--hair);
+		flex: none;
+	}
+	.fit {
+		font-size: 0.8rem;
+		font-weight: 700;
+		padding: 0.1rem 0.55rem;
+		border-radius: 999px;
+	}
+	.fit-yes {
+		background: var(--ok-soft);
+	}
+	.fit-short {
+		background: var(--danger-soft);
+	}
+	.fit-close {
+		background: var(--warn-soft);
+	}
+	.gauge-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+		gap: 0.6rem;
+	}
+	.gauge-grid label {
+		display: grid;
+		gap: 0.25rem;
+		font-size: 0.9rem;
 	}
 </style>

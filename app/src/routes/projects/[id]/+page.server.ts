@@ -15,7 +15,8 @@ import {
 	projectPhotos,
 	projectCounters,
 	projectReading,
-	patternFiles
+	patternFiles,
+	embroideryDesigns
 } from '$lib/server/db/schema';
 import { sessionMinutes, stepCounter } from '$lib/counters';
 import { deleteStored, isSupportedImage, saveImageUpload } from '$lib/server/storage';
@@ -148,7 +149,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
 	// Secondary counters, the pattern's PDFs (workshop mode) and where they
 	// were being read.
-	const [counters, pdfs, reading] = await Promise.all([
+	const [counters, pdfs, reading, patches] = await Promise.all([
 		db
 			.select()
 			.from(projectCounters)
@@ -161,7 +162,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 					.where(and(eq(patternFiles.patternId, project.patternId), eq(patternFiles.mimeType, 'application/pdf')))
 					.orderBy(desc(patternFiles.isPrimary), asc(patternFiles.filename))
 			: Promise.resolve([]),
-		db.select().from(projectReading).where(eq(projectReading.projectId, project.id)).limit(1)
+		db.select().from(projectReading).where(eq(projectReading.projectId, project.id)).limit(1),
+		// The account's embroidered patches made for this project.
+		db
+			.select({ id: embroideryDesigns.id, title: embroideryDesigns.title, previewPath: embroideryDesigns.previewPath, source: embroideryDesigns.source })
+			.from(embroideryDesigns)
+			.where(and(eq(embroideryDesigns.projectId, project.id), eq(embroideryDesigns.ownerId, uid)))
+			.orderBy(desc(embroideryDesigns.updatedAt))
 	]);
 
 	const photos = await db
@@ -248,7 +255,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		photos,
 		counters,
 		pdfs,
-		reading: reading[0] ?? null
+		reading: reading[0] ?? null,
+		patches
 	};
 };
 
@@ -423,6 +431,10 @@ export const actions: Actions = {
 				retailPriceCents: form.get('retail') ? Math.round((parseFloat(String(form.get('retail'))) || 0) * 100) : null,
 				location: String(form.get('location') ?? '').trim() || null,
 				notes: String(form.get('notes') ?? '').trim() || null,
+				// Only when the form has the field (an app not yet updated leaves it alone).
+				...(form.has('careInstructions')
+					? { careInstructions: String(form.get('careInstructions') ?? '').trim().slice(0, 2000) || null }
+					: {}),
 				deadline: String(form.get('deadline') ?? '') || null,
 				finishedAt: status === 'fini' ? (p.finishedAt ?? new Date()) : null,
 				updatedAt: new Date()

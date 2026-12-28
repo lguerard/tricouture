@@ -82,6 +82,10 @@
 				<option value={tag} selected={data.tagFilter === tag}>{tag}</option>
 			{/each}
 		</select>
+		<label class="feasible">
+			<input type="checkbox" name="feasible" value="1" checked={data.feasible} onchange={(e) => e.currentTarget.form?.requestSubmit()} />
+			🧶 {t(locale, 'patterns.feasible')}
+		</label>
 		<button type="submit">{t(locale, 'patterns.list.search')}</button>
 	</form>
 
@@ -259,5 +263,12 @@
 	}
 	.tag-filter a {
 		margin-left: 0.5rem;
+	}
+	.feasible {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-height: 44px;
+		white-space: nowrap;
 	}
 </style>

@@ -1,3 +1,4 @@
+import { yarnWeightCode } from '$lib/labels';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
@@ -67,6 +68,7 @@ export const actions: Actions = {
 			gaugeStitches: intOrNull(form.get('gaugeStitches')),
 			gaugeRows: intOrNull(form.get('gaugeRows')),
 			yardageRequired: intOrNull(form.get('yardageRequired')),
+			yarnWeight: yarnWeightCode(String(form.get('yarnWeight') ?? '')) || null,
 			notes: String(form.get('notes') ?? '').trim() || null,
 			tags,
 			updatedAt: new Date()

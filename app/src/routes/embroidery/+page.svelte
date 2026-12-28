@@ -8,7 +8,7 @@
 	import { writePes } from '$lib/embroidery/pes';
 	import { readPes } from '$lib/embroidery/pesRead';
 	import { PEC_THREADS, threadHex } from '$lib/embroidery/threads';
-	import { canvasBlob, drawStitches, renderThumbnail } from '$lib/embroidery/render';
+	import { canvasBlob, drawStitches, renderThumbnail, stitchTotal } from '$lib/embroidery/render';
 	import { DEFAULT_PICTURE, DEFAULT_TEXT, FONT_CATEGORIES, PICTURE_SCALE, composeWithPicture, MAX_CHARS, MAX_LINES, TEXT_FONTS, cleanText, fontOf, loadFont, renderText, textColorCount, type FontCategory, type TextSettings } from '$lib/embroidery/text';
 	import '$lib/embroidery/fonts';
 	import ThreadPicker from '$lib/components/ThreadPicker.svelte';
@@ -258,11 +258,38 @@
 		return () => clearTimeout(timer);
 	});
 
+	// Sewing simulation: the stitches appear one after the other, colour by
+	// colour, as the machine will sew them (about 8 s, whatever the size).
+	let sim = $state<number | null>(null); // stitches shown, null = whole design
+	let simBlock = $state(0);
+	let simFrame = 0;
+	function simulate() {
+		const d = design;
+		if (!d) return;
+		cancelAnimationFrame(simFrame);
+		const total = stitchTotal(d.commands);
+		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const start = performance.now();
+		const length = reduce ? 0 : 8000;
+		const tick = (now: number) => {
+			const k = length ? Math.min(1, (now - start) / length) : 1;
+			sim = Math.round(total * k);
+			if (k < 1) simFrame = requestAnimationFrame(tick);
+			else setTimeout(() => (sim = null), 1200);
+		};
+		simFrame = requestAnimationFrame(tick);
+	}
+	function stopSim() {
+		cancelAnimationFrame(simFrame);
+		sim = null;
+	}
+
 	// Stitch preview: every stitch as a line in its thread colour.
 	$effect(() => {
 		const d = design;
 		const th = threads;
 		const bg = fabric;
+		const upTo = sim ?? Infinity;
 		if (!canvas || !d) return;
 		const dpr = window.devicePixelRatio || 1;
 		const px = canvas.clientWidth * dpr;
@@ -273,7 +300,7 @@
 		ctx.fillStyle = bg;
 		ctx.fillRect(0, 0, px, px);
 		// The 100 mm hoop area, design centred like on the machine.
-		drawStitches(ctx, d.commands, th, px / (HOOP_MM * 10), px / 2, px / 2);
+		simBlock = drawStitches(ctx, d.commands, th, px / (HOOP_MM * 10), px / 2, px / 2, upTo).block;
 		// Hoop outline.
 		ctx.strokeStyle = 'rgba(0,0,0,0.25)';
 		ctx.setLineDash([6 * dpr, 6 * dpr]);
@@ -383,6 +410,17 @@
 		} catch (e) {
 			if ((e as Error).name !== 'AbortError') toasts.push({ kind: 'error', key: 'embroidery.errorShare' }, 6000);
 		}
+	}
+
+	// Links a patch to a project (shown on the project page), or unlinks it.
+	async function linkProject(d: EmbroideryDesign, projectId: string | null) {
+		const res = await fetch(`/api/embroidery/${d.id}`, {
+			method: 'PATCH',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ projectId })
+		});
+		if (!res.ok) toasts.push({ kind: 'error', key: 'toast.error' }, 6000);
+		await invalidateAll();
 	}
 
 	async function reopen(d: EmbroideryDesign) {
@@ -728,6 +766,17 @@
 					<input class="fabric" type="color" bind:value={fabric} title={t(locale, 'embroidery.fabric')} aria-label={t(locale, 'embroidery.fabric')} />
 				</div>
 				{#if design}
+					<div class="sim">
+						{#if sim === null}
+							<button type="button" onclick={simulate}>▶ {t(locale, 'embroidery.simulate')}</button>
+						{:else}
+							<button type="button" onclick={stopSim}>■ {t(locale, 'embroidery.simStop')}</button>
+							{@const th = threadByIndex.get(threads[simBlock] ?? -1)}
+							<span class="muted small">
+								{t(locale, 'embroidery.simThread', { n: simBlock + 1, total: threads.length, name: th?.name ?? '' })}
+							</span>
+						{/if}
+					</div>
 					<p class="stats">
 						{t(locale, 'embroidery.stats', {
 							w: Math.round(design.widthMm),
@@ -811,6 +860,15 @@
 								<span class="swatch-sm" style:background={th ? threadHex(th) : '#000'} title={th?.name}></span>
 							{/each}
 						</span>
+						{#if data.projectChoices.length || d.projectId}
+							<label class="lib-project">
+								<span class="muted small">{t(locale, 'embroidery.project')}</span>
+								<select value={d.projectId ?? ''} onchange={(e) => linkProject(d, e.currentTarget.value || null)}>
+									<option value="">—</option>
+									{#each data.projectChoices as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
+								</select>
+							</label>
+						{/if}
 						<div class="lib-actions">
 							<a class="btn" href={`/media/${d.pesPath}`} download={`${safeName(d.title)}.pes`}>⬇ .pes</a>
 							{#if canShare}
@@ -1163,5 +1221,19 @@
 	.lib-actions .danger {
 		margin-left: auto;
 		color: var(--danger);
+	}
+	.sim {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		flex-wrap: wrap;
+		margin-top: 0.6rem;
+	}
+	.lib-project {
+		display: grid;
+		gap: 0.2rem;
+	}
+	.lib-project select {
+		width: 100%;
 	}
 </style>
