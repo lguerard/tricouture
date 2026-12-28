@@ -120,14 +120,10 @@ class PlusUn : ActionCallback {
         Offline.init(context)
         Session.ready.first { it }
         if (Session.token.value == null) return
-        Offline.countRow(id, 1)
-        // Sans réseau, la file ajoute le rang au compte affiché ; avec, l'accueil gardé est à jour.
-        Offline.cached("/")?.let { d ->
-            if (Offline.pending.value[id] == null) {
-                (d.get("wips") as? JsonArray)?.map { it.asJsonObject }.orEmpty().plus(listOfNotNull(d.obj("resume")))
-                    .filter { it.str("id") == id }.forEach { it.addProperty("currentRow", (it.int("currentRow") ?: 0) + 1) }
-                Offline.save("/", emptyMap(), d)
-            }
+        // Compté : on relit l'accueil. Mis en file : le rang en attente s'ajoute
+        // tout seul au compte affiché. Refusé : rien ne change.
+        if (Offline.countRow(id, 1) == Offline.Counted.SENT) {
+            runCatching { Offline.save("/", emptyMap(), Session.kit.load("/")) }
         }
         TricoutureWidget().update(context, glanceId)
     }

@@ -68,7 +68,9 @@ export const actions: Actions = {
 			gaugeStitches: intOrNull(form.get('gaugeStitches')),
 			gaugeRows: intOrNull(form.get('gaugeRows')),
 			yardageRequired: intOrNull(form.get('yardageRequired')),
-			yarnWeight: yarnWeightCode(String(form.get('yarnWeight') ?? '')) || null,
+			// Only when the form has the field: the Android app does not send it,
+			// and must not erase it.
+			...(form.has('yarnWeight') ? { yarnWeight: yarnWeightCode(String(form.get('yarnWeight') ?? '')) || null } : {}),
 			notes: String(form.get('notes') ?? '').trim() || null,
 			tags,
 			updatedAt: new Date()

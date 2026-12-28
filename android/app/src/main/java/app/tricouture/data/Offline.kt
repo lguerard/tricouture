@@ -12,10 +12,14 @@ import androidx.work.WorkerParameters
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -98,22 +102,44 @@ object Offline {
         )
     }
 
-    /** Envoie la file ; vrai si tout est parti (ou si le serveur a refusé : rien à refaire). */
+    /**
+     * Le serveur n'a pas pu répondre (pas de réseau, redémarrage, passerelle
+     * en erreur) : à réessayer, contrairement à un vrai refus.
+     */
+    fun unreachable(e: KitException) = e.status == 0 || e.status == 408 || e.status == 429 || e.status >= 500
+
+    /**
+     * Envoie la file ; faux s'il faut réessayer. Un rang n'en sort que si le
+     * serveur l'a compté ou refusé (projet supprimé, plus partagé…).
+     */
     suspend fun flush(): Boolean {
-        for ((id, delta) in readQueue()) {
+        while (true) {
+            val (id, delta) = readQueue().entries.firstOrNull() ?: break
             try {
                 Session.kit.action("/projects/$id", "row", listOf("delta" to delta.toString()))
+            } catch (e: UnauthorizedException) {
+                return true // la file reste : elle partira après la reconnexion
             } catch (e: KitException) {
-                if (e.status == 0) return false // toujours pas de réseau : on réessaiera
+                if (unreachable(e)) return false
             }
-            synchronized(this) {
-                val q = readQueue().toMutableMap()
-                q[id] = (q[id] ?: 0) - delta
-                writeQueue(q)
-            }
+            remove(id, delta)
         }
         Session.changed()
         return true
+    }
+
+    @Synchronized
+    private fun remove(projectId: String, delta: Int) {
+        val q = readQueue().toMutableMap()
+        q[projectId] = (q[projectId] ?: 0) - delta
+        writeQueue(q)
+    }
+
+    /** Déconnexion : les pages gardées ne doivent pas s'afficher pour le compte suivant. */
+    fun forgetPages() {
+        if (!::app.isInitialized) return
+        runCatching { File(app.cacheDir, "pages").deleteRecursively() }
+        Widgets.refresh(app)
     }
 
     /**
@@ -135,19 +161,37 @@ object Offline {
         for (key in listOf("wips", "recentProjects")) (d.get(key) as? JsonArray)?.forEach { fix(it as? JsonObject) }
     }
 
+    /** Ce qu'est devenu un rang compté. */
+    enum class Counted { SENT, QUEUED, REFUSED }
+
     /**
      * Compte un rang : envoyé tout de suite si possible, sinon mis en file.
      * [onError] ne reçoit que les vrais refus du serveur, pas l'absence de réseau.
      */
-    suspend fun countRow(projectId: String, delta: Int, onError: (String) -> Unit = {}) {
+    suspend fun countRow(projectId: String, delta: Int, onError: (String) -> Unit = {}): Counted {
         try {
             val res = Session.kit.action("/projects/$projectId", "row", listOf("delta" to delta.toString()))
-            if (res is ActionResult.Failure) onError(res.error ?: "Erreur")
-            else schedule() // une file restée en attente peut partir aussi
-        } catch (e: UnauthorizedException) {
+            if (res is ActionResult.Failure) {
+                onError(res.error ?: "Erreur")
+                return Counted.REFUSED
+            }
+            schedule() // une file restée en attente peut partir aussi
+            return Counted.SENT
         } catch (e: KitException) {
-            if (e.status == 0) enqueue(projectId, delta) else onError(e.message ?: "Erreur")
+            if (e is UnauthorizedException || unreachable(e)) {
+                enqueue(projectId, delta)
+                return Counted.QUEUED
+            }
+            onError(e.message ?: "Erreur")
+            return Counted.REFUSED
         }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Comme [countRow], hors de tout écran : le quitter aussitôt ne perd pas le rang. */
+    fun count(projectId: String, delta: Int, onError: (String) -> Unit) {
+        scope.launch { countRow(projectId, delta, onError) }
     }
 }
 

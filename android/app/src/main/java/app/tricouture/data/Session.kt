@@ -102,6 +102,7 @@ object Session {
         }
         _server.value = server
         _token.value = token
+        Offline.schedule() // des rangs attendaient peut-être la reconnexion
     }
 
     suspend fun logout() {
@@ -114,6 +115,7 @@ object Session {
         val sent = _token.value ?: return
         _token.value = null
         _me.value = null
+        Offline.forgetPages()
         scope.launch { store.edit { if (it[TOKEN_KEY] == sent) it.remove(TOKEN_KEY) } }
     }
 
