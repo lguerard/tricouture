@@ -53,6 +53,7 @@
 			{t(locale, 'patterns.list.new')}
 		</a>
 		<a class="btn" href="/patterns/import">{t(locale, 'patterns.list.import')}</a>
+		<a class="btn" href="/patterns/merge">{t(locale, 'merge.menu')}</a>
 		<a class="btn" href="/patterns/tags">{t(locale, 'patterns.list.tagColors')}</a>
 		{#if coverProgress}
 			<button type="button" disabled aria-live="polite">{t(locale, 'patterns.list.findingCovers', coverProgress)}</button>

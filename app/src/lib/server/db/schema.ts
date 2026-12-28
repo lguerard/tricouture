@@ -191,6 +191,8 @@ export const patternFiles = pgTable(
 		mimeType: varchar('mime_type', { length: 120 }).notNull(),
 		sizeBytes: integer('size_bytes').notNull(),
 		isPrimary: boolean('is_primary').notNull().default(false),
+		// Order of the files; set when the parts of a piece are merged.
+		position: integer('position').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => ({

@@ -74,6 +74,7 @@ fun PatternsScreen(presetTag: String = "", onBack: (() -> Unit)? = null) {
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text(tr("patterns.list.import")) }, leadingIcon = { Icon(Icons.Default.UploadFile, null) },
                     onClick = { menu = false; nav.navigate("patterns/import") })
+                DropdownMenuItem(text = { Text(tr("merge.title")) }, onClick = { menu = false; nav.navigate("patterns/merge") })
                 DropdownMenuItem(text = { Text(tr("patterns.list.tagColors")) }, onClick = { menu = false; nav.navigate("patterns/tags") })
                 val missing = data?.strs("missingCovers").orEmpty()
                 if (missing.isNotEmpty() && covers == null) {

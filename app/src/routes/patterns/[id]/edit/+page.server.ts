@@ -79,10 +79,11 @@ export const actions: Actions = {
 		// Extra files (PDF/images) added on top of the ones already attached.
 		const files = form.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
 		if (files.length) {
-			const hadFiles = (
-				await db.select({ id: patternFiles.id }).from(patternFiles).where(eq(patternFiles.patternId, pattern.id)).limit(1)
-			).length > 0;
-			let first = !hadFiles;
+			const had = await db.select({ position: patternFiles.position }).from(patternFiles).where(eq(patternFiles.patternId, pattern.id));
+			let first = !had.length;
+			// After the parts of a merged pattern; 0 (by name) in an ordinary one.
+			const last = Math.max(0, ...had.map((f) => f.position));
+			const position = last ? last + 1 : 0;
 			let extractedText: string | null = null;
 			for (const file of files) {
 				const saved = await saveUpload(uid, file, 'patterns');
@@ -92,7 +93,8 @@ export const actions: Actions = {
 					storedPath: saved.storedPath,
 					mimeType: saved.mimeType,
 					sizeBytes: saved.sizeBytes,
-					isPrimary: first
+					isPrimary: first,
+					position
 				});
 				first = false;
 				if (!extractedText && saved.mimeType === 'application/pdf') {

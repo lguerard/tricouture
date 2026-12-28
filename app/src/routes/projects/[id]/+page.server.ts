@@ -160,7 +160,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 					.select({ id: patternFiles.id, filename: patternFiles.filename, storedPath: patternFiles.storedPath })
 					.from(patternFiles)
 					.where(and(eq(patternFiles.patternId, project.patternId), eq(patternFiles.mimeType, 'application/pdf')))
-					.orderBy(desc(patternFiles.isPrimary), asc(patternFiles.filename))
+					.orderBy(desc(patternFiles.isPrimary), asc(patternFiles.position), asc(patternFiles.filename))
 			: Promise.resolve([]),
 		db.select().from(projectReading).where(eq(projectReading.projectId, project.id)).limit(1),
 		// The account's embroidered patches made for this project.

@@ -36,6 +36,7 @@ fun NavGraphBuilder.appGraph(nav: NavHostController) {
         PatternFormScreen(null, presetCraft = it.arg("craft"), presetUrl = it.arg("url"))
     }
     composable("patterns/import") { PatternImportScreen() }
+    composable("patterns/merge") { PatternMergeScreen() }
     composable("patterns/tags") { TagColorsScreen() }
     composable("pdf?path={path}&title={title}", listOf(str("path"), str("title"))) { PdfScreen(it.arg("path"), it.arg("title")) }
 

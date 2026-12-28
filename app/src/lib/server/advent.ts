@@ -248,7 +248,8 @@ export async function givePattern(sourceId: string, recipientId: string, year: n
 				storedPath: copied.get(f.storedPath)!,
 				mimeType: f.mimeType,
 				sizeBytes: f.sizeBytes,
-				isPrimary: f.isPrimary
+				isPrimary: f.isPrimary,
+				position: f.position
 			}))
 		);
 	}
