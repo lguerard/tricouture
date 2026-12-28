@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import app.tricouture.data.*
 import app.tricouture.ui.LocalNav
 import app.tricouture.ui.components.*
+import kotlinx.coroutines.launch
 
 /** Bacs de rangement, chacun avec son QR code à imprimer et coller dessus. */
 @Composable
@@ -26,9 +27,21 @@ fun BinsScreen() {
     var label by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Le QR code collé sur un bac ouvre ce bac.
+    val scan = rememberCamera(context) { uri ->
+        scope.launch {
+            val code = readBarcode(context, uri)?.let(::binCode)
+            if (code == null) toast(t("bins.noQr")) else nav.navigate("bins/$code")
+        }
+    }
     Screen(tr("bins.title"), onBack = { nav.popBackStack() }) { padding ->
         PageBody(page, Modifier.padding(padding)) { d ->
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item {
+                    Button(onClick = scan, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("📷 " + tr("bins.scan")) }
+                }
                 item {
                     OutlinedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -45,7 +58,7 @@ fun BinsScreen() {
                 val bins = d.objs("bins")
                 if (bins.isEmpty()) item { EmptyState(tr("bins.subtitle"), emoji = "📦") }
                 items(bins, key = { it.str("id").orEmpty() }) { b ->
-                    ElevatedCard(Modifier.fillMaxWidth()) {
+                    ElevatedCard(onClick = { nav.navigate("bins/${b.str("qrCode")}") }, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             val qr = b.str("qrDataUrl")?.substringAfter("base64,", "")?.let {
                                 runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull()

@@ -29,10 +29,11 @@
 		{#each data.bins as b}
 			<div class="card bin" data-undo-item>
 				<img src={b.qrDataUrl} alt={t(locale, 'bins.qrAlt', { label: b.label })} />
-				<strong>{b.label}</strong>
+				<strong><a href={`/bins/${b.qrCode}`}>{b.label}</a></strong>
 				{#if b.location}<span class="muted small">{b.location}</span>{/if}
 				<span class="small">{t(locale, b.itemCount > 1 ? 'bins.itemsMany' : 'bins.itemsOne', { n: b.itemCount })}</span>
 				<div class="actions">
+					<a class="open" href={`/bins/${b.qrCode}`}>{t(locale, 'bins.open')}</a>
 					<button onclick={() => window.print()}>🖨 {t(locale, 'bins.print')}</button>
 					<form method="POST" action="?/delete" use:enhance={undoableDelete()}><input type="hidden" name="id" value={b.id} /><button class="del" type="submit">🗑</button></form>
 				</div>
@@ -49,6 +50,7 @@
 	.bin img { width: 150px; height: 150px; }
 	.actions { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
 	.del { color: var(--danger); }
+	.open { display: inline-flex; align-items: center; min-height: 40px; padding: 0 0.8rem; border-radius: 999px; border: 1px solid var(--hair); text-decoration: none; font-weight: 600; }
 	.small { font-size: 13px; }
 	@media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
 </style>

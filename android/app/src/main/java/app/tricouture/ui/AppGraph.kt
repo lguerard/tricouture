@@ -53,6 +53,7 @@ fun NavGraphBuilder.appGraph(nav: NavHostController) {
         app.tricouture.ui.assistant.AssistantScreen(it.arg("kind"), it.arg("id"), it.arg("title"), it.arg("q"))
     }
     composable("bins") { BinsScreen() }
+    composable("bins/{code}", listOf(str("code"))) { BinScreen(it.arg("code")) }
     composable("account") { AccountScreen() }
     composable("calendar") { CalendarScreen() }
     composable("goals") { GoalsScreen() }

@@ -576,18 +576,6 @@ private fun dataUrlPart(dataUrl: String): FilePart? = dataUrlBytes(dataUrl)?.let
 private fun dataUrlBitmap(dataUrl: String): android.graphics.Bitmap? =
     dataUrlBytes(dataUrl)?.let { (_, bytes) -> android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
 
-/** Lit un code-barres sur une photo (ML Kit, sur le téléphone). */
-private suspend fun readBarcode(context: Context, uri: Uri): String? = suspendCancellableCoroutine { cont ->
-    try {
-        val image = InputImage.fromFilePath(context, uri)
-        BarcodeScanning.getClient().process(image)
-            .addOnSuccessListener { codes -> cont.resume(codes.firstNotNullOfOrNull { it.rawValue }) }
-            .addOnFailureListener { cont.resume(null) }
-    } catch (e: Exception) {
-        cont.resume(null)
-    }
-}
-
 /** Couleur : pastilles rapides + saisie hexadécimale. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
