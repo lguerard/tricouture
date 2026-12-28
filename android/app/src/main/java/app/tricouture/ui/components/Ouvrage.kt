@@ -189,17 +189,6 @@ private val PLIS = arrayOf(
 private val BOIS = arrayOf(0f to Color(0xFFF6D9A6), .4f to Color(0xFFD7A35C), 1f to Color(0xFF8F5C26))
 private const val TISSU = "M0 226c200-14 420 12 800 0s560-10 800 2v412H0z"
 
-/** La trame du tissu (ov-weave du site) : un damier de 8 px, clair et sombre, répété. */
-private fun trame(): ShaderBrush {
-    val img = ImageBitmap(8, 8)
-    val c = androidx.compose.ui.graphics.Canvas(img)
-    val clair = androidx.compose.ui.graphics.Paint().apply { color = Color.White.copy(alpha = .07f) }
-    val sombre = androidx.compose.ui.graphics.Paint().apply { color = Color.Black.copy(alpha = .08f) }
-    c.drawRect(0f, 0f, 4f, 4f, clair); c.drawRect(4f, 4f, 8f, 8f, clair)
-    c.drawRect(4f, 0f, 8f, 4f, sombre); c.drawRect(0f, 4f, 4f, 8f, sombre)
-    return ShaderBrush(ImageShader(img, TileMode.Repeated, TileMode.Repeated))
-}
-
 /**
  * @param laines couleurs des laines du projet ; celles du thème complètent.
  * @param descente baisse l'aiguille d'autant, pour laisser la place au texte.
@@ -238,10 +227,11 @@ fun Ouvrage(
     }
     val platre = ImageBitmap.imageResource(R.drawable.img_platre)
     val fenetre = ImageBitmap.imageResource(R.drawable.img_fenetre)
+    val trameImg = ImageBitmap.imageResource(R.drawable.img_tissu)
     val motifs = remember(auCrochet) { arrayOfNulls<List<Path>>(MOTIF) }
     val imprimeTissu = motif?.takeIf { it in IMPRIMES }
     val tissu = remember { PathParser().parsePathString(TISSU).toPath() }
-    val trameTissu = remember { trame() }
+    val trameTissu = remember(trameImg) { ShaderBrush(ImageShader(trameImg, TileMode.Repeated, TileMode.Repeated)) }
     // « Supprimer les animations » d'Android (échelle d'animation à 0) : on saute aux positions finales.
     val context = LocalContext.current
     val immobile = remember {

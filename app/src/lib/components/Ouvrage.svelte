@@ -1,6 +1,7 @@
 <script lang="ts">
 	import platre from '$lib/img/platre.webp';
 	import fenetre from '$lib/img/fenetre.webp';
+	import tissu from '$lib/img/tissu.webp';
 
 	// The piece being made, edge to edge: real knit rows hanging from the
 	// needle (one more per counted row), crochet rows under the hook, or a
@@ -114,7 +115,7 @@
 		<linearGradient id="ov-needle" x2="0" y2="1"><stop stop-color="#f6d9a6" /><stop offset=".4" stop-color="#d7a35c" /><stop offset="1" stop-color="#8f5c26" /></linearGradient>
 		<linearGradient id="ov-fold" x2="1"><stop stop-opacity=".22" /><stop offset=".12" stop-opacity="0" /><stop offset=".3" stop-opacity=".12" /><stop offset=".44" stop-color="#fff" stop-opacity=".14" /><stop offset=".56" stop-opacity=".02" /><stop offset=".7" stop-opacity=".14" /><stop offset=".84" stop-color="#fff" stop-opacity=".1" /><stop offset="1" stop-opacity=".2" /></linearGradient>
 		<linearGradient id="ov-shade" x2="0" y2="1"><stop stop-opacity=".38" /><stop offset="1" stop-opacity="0" /></linearGradient>
-		<pattern id="ov-weave" width="8" height="8" patternUnits="userSpaceOnUse"><path fill="#fff" opacity=".07" d="M0 0h4v4H0zM4 4h4v4H4z" /><path fill="#000" opacity=".08" d="M4 0h4v4H4zM0 4h4v4H0z" /></pattern>
+		<pattern id="ov-weave" width="256" height="256" patternUnits="userSpaceOnUse"><image href={tissu} width="256" height="256" /></pattern>
 		<pattern id="ov-stripes" width="60" height="60" patternUnits="userSpaceOnUse"><path fill={palette[1]} d="M0 0h60v18H0z" /></pattern>
 		<pattern id="ov-dots" width="44" height="44" patternUnits="userSpaceOnUse"><circle fill={palette[1]} cx="11" cy="11" r="6" /><circle fill={palette[1]} cx="33" cy="33" r="6" /></pattern>
 		<pattern id="ov-plaid" width="96" height="96" patternUnits="userSpaceOnUse"><path fill={palette[1]} opacity=".45" d="M0 30h96v22H0zM30 0h22v96H30z" /><path fill={palette[2]} opacity=".55" d="M0 70h96v4H0zM70 0h4v96h-4z" /></pattern>
