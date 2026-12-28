@@ -10,6 +10,7 @@ import { patternEmbeddingText, embedDocument } from '$lib/server/embeddings';
 import { suggestPatternInfo, mergePatternInfo, normalizeInfoLanguage } from '$lib/server/ai/patternInfo';
 import { getPatternVocabulary } from '$lib/server/patternVocabulary';
 import { t } from '$lib/i18n';
+import { yarnWeightCode } from '$lib/labels';
 import type { Actions } from './$types';
 import type { Craft } from '$lib/server/db/schema';
 
@@ -63,6 +64,7 @@ export const actions: Actions = {
 					gaugeStitches,
 					gaugeRows,
 					yardageRequired,
+					yarnWeight: yarnWeightCode(String(form.get('yarnWeight') ?? '')) || null,
 					notes: String(form.get('notes') ?? '').trim() || null,
 					tags
 				})

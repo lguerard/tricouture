@@ -36,6 +36,7 @@ private class PatternFields(p: JsonObject?, craft: String) {
     var yardage by mutableStateOf(p?.int("yardageRequired")?.toString().orEmpty())
     var gaugeStitches by mutableStateOf(p?.double("gaugeStitches")?.let(::num).orEmpty())
     var gaugeRows by mutableStateOf(p?.double("gaugeRows")?.let(::num).orEmpty())
+    var yarnWeight by mutableStateOf(p?.str("yarnWeight").orEmpty())
     var tags by mutableStateOf(p?.strs("tags")?.joinToString(", ").orEmpty())
     var notes by mutableStateOf(p?.str("notes").orEmpty())
     var aiLanguage by mutableStateOf(Session.locale.value)
@@ -44,7 +45,7 @@ private class PatternFields(p: JsonObject?, craft: String) {
     fun fields() = listOf(
         "title" to title, "craft" to craft, "garmentType" to garmentType, "designer" to designer, "source" to source,
         "difficulty" to difficulty, "language" to language, "sizes" to sizes, "yardageRequired" to yardage,
-        "gaugeStitches" to gaugeStitches, "gaugeRows" to gaugeRows, "tags" to tags, "notes" to notes,
+        "gaugeStitches" to gaugeStitches, "gaugeRows" to gaugeRows, "yarnWeight" to yarnWeight, "tags" to tags, "notes" to notes,
     )
 }
 
@@ -156,6 +157,8 @@ private fun PatternForm(id: String?, p: JsonObject?, presetCraft: String, preset
             NumberField(f.gaugeStitches, { f.gaugeStitches = it }, tr("patterns.new.gaugeStitchesLabel"), Modifier.weight(1f))
             NumberField(f.gaugeRows, { f.gaugeRows = it }, tr("patterns.new.gaugeRowsLabel"), Modifier.weight(1f))
         }
+        if (f.craft != "couture") SelectField(tr("patterns.yarnWeight"), f.yarnWeight,
+            listOf("" to tr("patterns.yarnWeightAuto")) + YARN_WEIGHTS.map { it to it }, { f.yarnWeight = it }, Modifier.fillMaxWidth())
         OutlinedTextField(f.tags, { f.tags = it }, label = { Text(tr("patterns.new.tagsLabel")) },
             placeholder = { Text(tr("patterns.new.tagsPlaceholder")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(f.notes, { f.notes = it }, label = { Text(tr("patterns.new.notesLabel")) }, minLines = 3, modifier = Modifier.fillMaxWidth())
