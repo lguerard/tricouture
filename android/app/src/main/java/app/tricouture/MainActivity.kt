@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
                 ?.takeIf { it.isNotBlank() }
         }
         intent.getStringExtra(EXTRA_OPEN_PATH)?.let { openPath = it }
+        // QR code d'un bac lu par l'appareil photo : tricouture://bin/<code>.
+        intent.data?.takeIf { it.scheme == "tricouture" && it.host == "bin" }?.lastPathSegment?.let { openPath = "/bins/$it" }
     }
 
     override fun onNewIntent(intent: Intent) {

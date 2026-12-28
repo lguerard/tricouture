@@ -116,7 +116,7 @@ private fun Counter(page: PageModel, p: JsonObject, readOnly: Boolean, toast: (S
                 if (total != null && total > 0) pr.addProperty("progressPct", (row * 100 / total).coerceIn(0, 100))
             }
         }
-        page.submit(action = "row", fields = listOf("delta" to delta.toString()), onError = toast)
+        page.countRow(p.str("id").orEmpty(), delta, toast)
     }
     val speech = rememberSpeech { text ->
         val t0 = text.lowercase(Locale.ROOT)

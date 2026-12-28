@@ -45,6 +45,9 @@ class PageModel : ViewModel() {
     /** Le site a renvoyé ailleurs (ex. /avent → /avent/atelier pour le lutin). */
     val redirect: StateFlow<String?> = _redirect.asStateFlow()
     fun redirectHandled() { _redirect.value = null }
+    private val _offline = MutableStateFlow(false)
+    /** Le serveur ne répond pas : la page affichée est celle gardée sur le téléphone. */
+    val offline: StateFlow<Boolean> = _offline.asStateFlow()
     private val _busy = MutableStateFlow(false)
     /** Un formulaire est en cours d'envoi. */
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -71,8 +74,11 @@ class PageModel : ViewModel() {
             try {
                 val d = Session.kit.load(path, query)
                 Session.absorbLayout(d)
+                app.tricouture.data.Offline.save(path, query, d)
+                app.tricouture.data.Offline.applyPending(d)
                 _data.value = d
                 _error.value = null
+                _offline.value = false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: UnauthorizedException) {
@@ -80,13 +86,27 @@ class PageModel : ViewModel() {
             } catch (e: app.tricouture.data.RedirectException) {
                 _redirect.value = e.location
             } catch (e: KitException) {
-                _error.value = e.message
+                // Pas de réseau : la dernière version gardée, avec les rangs en attente.
+                val kept = if (e.status == 0) app.tricouture.data.Offline.cached(path, query) else null
+                if (kept != null) {
+                    app.tricouture.data.Offline.applyPending(kept)
+                    _data.value = kept
+                    _offline.value = true
+                } else _error.value = e.message
             } catch (e: Exception) {
                 _error.value = e.message ?: e.toString()
             } finally {
                 _loading.value = false
             }
         }
+    }
+
+    /**
+     * Compte un rang du projet [projectId] (le site confirme), ou le garde pour
+     * plus tard s'il n'y a pas de réseau. À coupler avec [patch] pour l'affichage.
+     */
+    fun countRow(projectId: String, delta: Int, onError: (String) -> Unit = {}) {
+        viewModelScope.launch { app.tricouture.data.Offline.countRow(projectId, delta, onError) }
     }
 
     /** Remplace les données affichées (mise à jour locale, sans recharger). */
@@ -192,10 +212,24 @@ fun PageBody(
             runCatching { nav.navigate(route) }
         }
     }
+    val offline by page.offline.collectAsState()
+    val pending by app.tricouture.data.Offline.pending.collectAsState()
     val d = data
     when {
         d != null -> PullToRefreshBox(isRefreshing = loading, onRefresh = { page.reload() }, modifier = modifier.fillMaxSize()) {
             content(d)
+            // Hors ligne : on le dit, sans bloquer le compteur.
+            if (offline || pending.isNotEmpty()) Surface(
+                Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50), color = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface, shadowElevation = 4.dp,
+            ) {
+                Text(
+                    if (pending.isNotEmpty()) tr("app.offlinePending", "n" to pending.values.sumOf { kotlin.math.abs(it) })
+                    else tr("app.offline"),
+                    Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
         error != null -> ErrorBox(error!!, onRetry = { page.reload() }, modifier = modifier)
         else -> LoadingBox(modifier)

@@ -73,6 +73,8 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.coroutines.android)
     implementation(libs.work.runtime)
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
     implementation(libs.mlkit.barcode)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)

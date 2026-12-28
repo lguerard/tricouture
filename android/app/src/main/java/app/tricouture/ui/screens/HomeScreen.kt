@@ -150,7 +150,7 @@ private fun Hero(page: PageModel, d: JsonObject, ai: Boolean, haut: Dp, hauteur:
                 if (t != null && t > 0) pr.addProperty("progressPct", (n * 100 / t).coerceIn(0, 100))
             }
         }
-        page.submit(path = "/projects/$id", action = "row", fields = listOf("delta" to delta.toString()), onError = toast)
+        page.countRow(id ?: return, delta, toast)
     }
     Box(Modifier.fillMaxWidth().height(hauteur)) {
         Ouvrage(

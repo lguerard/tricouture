@@ -13,6 +13,8 @@ class TricoutureApp : Application(), ImageLoaderFactory {
         super.onCreate()
         Session.init(this)
         I18n.init(this)
+        app.tricouture.data.Offline.init(this)
+        app.tricouture.data.Offline.schedule()
     }
 
     // Les images du site (couvertures, photos) demandent la session : Coil

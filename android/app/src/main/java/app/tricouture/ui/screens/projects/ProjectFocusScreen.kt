@@ -65,7 +65,7 @@ fun ProjectFocusScreen(id: String) {
                 if (total != null && total > 0) pr.addProperty("progressPct", (row * 100 / total).coerceIn(0, 100))
             }
         }
-        page.submit(action = "row", fields = listOf("delta" to delta.toString()), onError = toast)
+        page.countRow(id, delta, toast)
     }
 
     // Boutons de volume : actifs seulement ici, et seulement si l'option est choisie.

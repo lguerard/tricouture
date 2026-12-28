@@ -78,7 +78,7 @@ fun ProjectWorkshopScreen(id: String) {
         if (!canEdit || (delta < 0 && row == 0)) return
         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         page.patch { dd -> dd.obj("project")?.addProperty("currentRow", (row + delta).coerceAtLeast(0)) }
-        page.submit(path = "/projects/$id", action = "row", fields = listOf("delta" to delta.toString()), onError = toast)
+        page.countRow(id, delta, toast)
     }
     val keyCounters = d?.objs("counters").orEmpty().filter { isKeyRow(it.int("value") ?: 0, it.int("every")) }
 
