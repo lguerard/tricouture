@@ -12,8 +12,12 @@ import {
 	fabrics,
 	projectYarns,
 	projectFabrics,
-	projectPhotos
+	projectPhotos,
+	projectCounters,
+	projectReading,
+	patternFiles
 } from '$lib/server/db/schema';
+import { sessionMinutes, stepCounter } from '$lib/counters';
 import { deleteStored, isSupportedImage, saveImageUpload } from '$lib/server/storage';
 import { isUuid } from '$lib/uuid';
 import { t } from '$lib/i18n';
@@ -39,6 +43,20 @@ import {
 } from '$lib/server/services/projects';
 import type { Actions, PageServerLoad } from './$types';
 import type { projectStatus } from '$lib/server/db/schema';
+
+const MAX_COUNTERS = 12;
+
+// A counter of this project (never one of another project).
+async function ownCounter(projectId: string, id: string) {
+	if (!isUuid(id)) return undefined;
+	return (
+		await db
+			.select()
+			.from(projectCounters)
+			.where(and(eq(projectCounters.id, id), eq(projectCounters.projectId, projectId)))
+			.limit(1)
+	)[0];
+}
 
 // Owner only: deleting a project and managing who it is shared with are not
 // things a collaborator gets to do.
@@ -128,6 +146,24 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const remaining = project.totalRows ? Math.max(0, project.totalRows - project.currentRow) : null;
 	const hoursLeft = rowsPerHour && remaining !== null ? remaining / rowsPerHour : null;
 
+	// Secondary counters, the pattern's PDFs (workshop mode) and where they
+	// were being read.
+	const [counters, pdfs, reading] = await Promise.all([
+		db
+			.select()
+			.from(projectCounters)
+			.where(eq(projectCounters.projectId, project.id))
+			.orderBy(asc(projectCounters.position), asc(projectCounters.createdAt)),
+		project.patternId
+			? db
+					.select({ id: patternFiles.id, filename: patternFiles.filename, storedPath: patternFiles.storedPath })
+					.from(patternFiles)
+					.where(and(eq(patternFiles.patternId, project.patternId), eq(patternFiles.mimeType, 'application/pdf')))
+					.orderBy(desc(patternFiles.isPrimary), asc(patternFiles.filename))
+			: Promise.resolve([]),
+		db.select().from(projectReading).where(eq(projectReading.projectId, project.id)).limit(1)
+	]);
+
 	const photos = await db
 		.select({ id: projectPhotos.id, storedPath: projectPhotos.storedPath, caption: projectPhotos.caption })
 		.from(projectPhotos)
@@ -209,7 +245,10 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		fabricStash,
 		usedYarns,
 		usedFabrics,
-		photos
+		photos,
+		counters,
+		pdfs,
+		reading: reading[0] ?? null
 	};
 };
 
@@ -223,13 +262,142 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const delta = parseInt(String(form.get('delta') ?? '0'), 10) || 0;
 		const currentRow = Math.max(0, p.currentRow + delta);
-		await db
-			.update(projects)
-			.set({ currentRow, progressPct: progressFrom(currentRow, p.totalRows, p.progressPct), updatedAt: new Date() })
-			.where(eq(projects.id, p.id));
+		const moved = currentRow - p.currentRow;
+		await db.transaction(async (tx) => {
+			await tx
+				.update(projects)
+				.set({ currentRow, progressPct: progressFrom(currentRow, p.totalRows, p.progressPct), updatedAt: new Date() })
+				.where(eq(projects.id, p.id));
+			// Linked counters follow the main one (a repeat comes round on its own).
+			if (moved !== 0) {
+				const linked = await tx
+					.select()
+					.from(projectCounters)
+					.where(and(eq(projectCounters.projectId, p.id), eq(projectCounters.linked, true)));
+				for (const c of linked) {
+					await tx
+						.update(projectCounters)
+						.set({ value: stepCounter(c.value, moved, c.every) })
+						.where(eq(projectCounters.id, c.id));
+				}
+			}
+		});
 		// Tapped on the dashboard before its scripts were ready: the browser posts
 		// the form itself and would be left on this project's page.
 		if (form.get('from') === 'dashboard' && !request.headers.has('x-sveltekit-action')) redirect(303, '/');
+		return { ok: true };
+	},
+
+	// --- Secondary counters ---------------------------------------------
+	addCounter: async ({ locals, params, request }) => {
+		const p = await editable(locals.user!.id, params.id);
+		if (!p) return fail(404, { error: 'Not found' });
+		const form = await request.formData();
+		const label = String(form.get('label') ?? '').trim().slice(0, 120);
+		if (!label) return fail(400, { error: t(locals.locale, 'counters.err.label') });
+		const n = parseInt(String(form.get('every') ?? ''), 10);
+		const every = Number.isFinite(n) && n >= 2 && n <= 999 ? n : null;
+		const count = (await db.select({ id: projectCounters.id }).from(projectCounters).where(eq(projectCounters.projectId, p.id))).length;
+		if (count >= MAX_COUNTERS) return fail(400, { error: t(locals.locale, 'counters.err.tooMany', { n: MAX_COUNTERS }) });
+		await db
+			.insert(projectCounters)
+			.values({ projectId: p.id, label, every, linked: form.get('linked') === 'on', position: count });
+		return { ok: true };
+	},
+
+	stepCounter: async ({ locals, params, request }) => {
+		const p = await editable(locals.user!.id, params.id);
+		if (!p) return fail(404, { error: 'Not found' });
+		const form = await request.formData();
+		const c = await ownCounter(p.id, String(form.get('counterId') ?? ''));
+		if (!c) return fail(404, { error: 'Not found' });
+		const delta = form.get('reset') === '1' ? -c.value : parseInt(String(form.get('delta') ?? '0'), 10) || 0;
+		const value = form.get('reset') === '1' ? 0 : stepCounter(c.value, delta, c.every);
+		await db.update(projectCounters).set({ value }).where(eq(projectCounters.id, c.id));
+		return { ok: true, value };
+	},
+
+	deleteCounter: async ({ locals, params, request }) => {
+		const p = await editable(locals.user!.id, params.id);
+		if (!p) return fail(404, { error: 'Not found' });
+		const form = await request.formData();
+		const c = await ownCounter(p.id, String(form.get('counterId') ?? ''));
+		if (c) await db.delete(projectCounters).where(eq(projectCounters.id, c.id));
+		return { ok: true };
+	},
+
+	// --- Work session: start / pause or resume / finish / cancel --------
+	session: async ({ locals, params, request }) => {
+		const p = await editable(locals.user!.id, params.id);
+		if (!p) return fail(404, { error: 'Not found' });
+		const form = await request.formData();
+		const what = String(form.get('do') ?? '');
+		const now = new Date();
+		const clear = { sessionStartedAt: null, sessionStartRow: null, sessionPausedAt: null, sessionPausedMs: 0 };
+		if (what === 'start') {
+			if (!p.sessionStartedAt) {
+				await db
+					.update(projects)
+					.set({ sessionStartedAt: now, sessionStartRow: p.currentRow, sessionPausedAt: null, sessionPausedMs: 0 })
+					.where(eq(projects.id, p.id));
+			}
+			return { ok: true };
+		}
+		if (!p.sessionStartedAt) return fail(400, { error: t(locals.locale, 'session.err.none') });
+		if (what === 'pause') {
+			const set = p.sessionPausedAt
+				? { sessionPausedAt: null, sessionPausedMs: p.sessionPausedMs + (now.getTime() - p.sessionPausedAt.getTime()) }
+				: { sessionPausedAt: now };
+			await db.update(projects).set(set).where(eq(projects.id, p.id));
+			return { ok: true };
+		}
+		if (what === 'cancel') {
+			await db.update(projects).set(clear).where(eq(projects.id, p.id));
+			return { ok: true };
+		}
+		if (what === 'finish') {
+			const minutes = sessionMinutes(p.sessionStartedAt, p.sessionPausedAt, p.sessionPausedMs, now);
+			const rowsDone = Math.max(0, p.currentRow - (p.sessionStartRow ?? p.currentRow));
+			await db.transaction(async (tx) => {
+				if (minutes > 0) {
+					await tx.insert(paceLogs).values({ projectId: p.id, rowsDone, minutes });
+					await tx
+						.update(projects)
+						.set({ ...clear, timeSpentMinutes: p.timeSpentMinutes + minutes, updatedAt: now })
+						.where(eq(projects.id, p.id));
+				} else await tx.update(projects).set(clear).where(eq(projects.id, p.id));
+			});
+			return { ok: true, minutes, rowsDone };
+		}
+		return fail(400, { error: 'Unknown action' });
+	},
+
+	// --- Workshop mode: where the pattern is being read -----------------
+	saveReading: async ({ locals, params, request }) => {
+		const p = await editable(locals.user!.id, params.id);
+		if (!p) return fail(404, { error: 'Not found' });
+		const form = await request.formData();
+		const num = (k: string, min: number, max: number, dflt: number) => {
+			const n = Number(form.get(k));
+			return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt;
+		};
+		const fileId = String(form.get('fileId') ?? '');
+		const file = isUuid(fileId) && p.patternId
+			? (await db.select({ id: patternFiles.id }).from(patternFiles)
+					.where(and(eq(patternFiles.id, fileId), eq(patternFiles.patternId, p.patternId))).limit(1))[0]
+			: undefined;
+		const values = {
+			fileId: file?.id ?? null,
+			page: Math.round(num('page', 1, 10_000, 1)),
+			pageOffset: num('offset', 0, 1, 0),
+			rulerY: num('rulerY', 0.02, 0.98, 0.4),
+			rulerOn: form.get('rulerOn') !== '0',
+			updatedAt: new Date()
+		};
+		await db
+			.insert(projectReading)
+			.values({ projectId: p.id, ...values })
+			.onConflictDoUpdate({ target: projectReading.projectId, set: values });
 		return { ok: true };
 	},
 
