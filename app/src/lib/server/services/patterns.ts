@@ -304,24 +304,25 @@ export async function readPatternPage(url: string): Promise<PatternPage> {
 	};
 }
 
-// Text of the pattern for full-text search: from its first PDF still attached.
+// Text of the pattern for full-text search: from its first PDF still attached,
+// or all of them when it was merged from several parts.
 async function refreshExtractedText(patternId: string) {
-	const pdf = (
-		await db
-			.select({ storedPath: patternFiles.storedPath })
-			.from(patternFiles)
-			.where(and(eq(patternFiles.patternId, patternId), eq(patternFiles.mimeType, 'application/pdf')))
-			.orderBy(asc(patternFiles.createdAt))
-			.limit(1)
-	)[0];
-	let text: string | null = null;
-	if (pdf) {
+	const pdfs = await db
+		.select({ storedPath: patternFiles.storedPath, position: patternFiles.position })
+		.from(patternFiles)
+		.where(and(eq(patternFiles.patternId, patternId), eq(patternFiles.mimeType, 'application/pdf')))
+		.orderBy(asc(patternFiles.position), asc(patternFiles.createdAt));
+	const merged = pdfs.some((f) => f.position > 0);
+	const texts: string[] = [];
+	for (const pdf of merged ? pdfs : pdfs.slice(0, 1)) {
 		try {
-			text = await extractPdfText(await readFile(absolutePath(pdf.storedPath)));
+			const s = await extractPdfText(await readFile(absolutePath(pdf.storedPath)));
+			if (s) texts.push(s);
 		} catch {
-			text = null;
+			/* unreadable PDF: the others still count */
 		}
 	}
+	const text = texts.join('\n\n') || null;
 	await db.update(patterns).set({ extractedText: text, updatedAt: new Date() }).where(eq(patterns.id, patternId));
 }
 
@@ -344,7 +345,7 @@ export async function deletePatternFile(p: { id: string; coverPath: string | nul
 	}
 	if (f.isPrimary) {
 		const next = (
-			await db.select({ id: patternFiles.id }).from(patternFiles).where(eq(patternFiles.patternId, p.id)).orderBy(asc(patternFiles.createdAt)).limit(1)
+			await db.select({ id: patternFiles.id }).from(patternFiles).where(eq(patternFiles.patternId, p.id)).orderBy(asc(patternFiles.position), asc(patternFiles.createdAt)).limit(1)
 		)[0];
 		if (next) await db.update(patternFiles).set({ isPrimary: true }).where(eq(patternFiles.id, next.id));
 	}

@@ -169,6 +169,13 @@
       "when": 1798441746154,
       "tag": "0023_pattern_weight_care_patch_project",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798470146403,
+      "tag": "0024_pattern_file_position",
+      "breakpoints": true
     }
   ]
 }

@@ -42,7 +42,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const files = await db
 		.select()
 		.from(patternFiles)
-		.where(eq(patternFiles.patternId, row.pattern.id));
+		.where(eq(patternFiles.patternId, row.pattern.id))
+		.orderBy(asc(patternFiles.position), asc(patternFiles.createdAt));
 
 	const pieces = await db
 		.select()
