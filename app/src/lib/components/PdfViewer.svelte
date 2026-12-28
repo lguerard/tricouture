@@ -2,14 +2,36 @@
 	// PDF reader drawn with pdf.js on canvases, so it works everywhere —
 	// including the Android app's WebView, which has no built-in PDF viewer
 	// (an <iframe> there stays blank or tries to download the file).
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	// The "legacy" build carries polyfills for the newest JS the modern build
 	// uses (e.g. Map.getOrInsertComputed), which Android WebViews lack.
 	import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 	import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 	import { t, type Locale } from '$lib/i18n';
 
-	let { src, title, locale }: { src: string; title: string; locale: Locale } = $props();
+	// Workshop mode passes `start` (where reading stopped), `onposition` (told
+	// where the top of the view is, as page + fraction of it), `fixed` (full
+	// screen from the start, ✕ calls `onclose`) and `children`, drawn over the
+	// pages (the ruler, the mini counter).
+	let {
+		src,
+		title,
+		locale,
+		start = null,
+		onposition,
+		fixed = false,
+		onclose,
+		children
+	}: {
+		src: string;
+		title: string;
+		locale: Locale;
+		start?: { page: number; offset: number } | null;
+		onposition?: (p: { page: number; offset: number }) => void;
+		fixed?: boolean;
+		onclose?: () => void;
+		children?: Snippet;
+	} = $props();
 
 	const MIN_ZOOM = 0.5;
 	const MAX_ZOOM = 4;
@@ -20,7 +42,8 @@
 	let pageCount = $state(0);
 	let current = $state(1);
 	let zoom = $state(1);
-	let full = $state(false);
+	// svelte-ignore state_referenced_locally
+	let full = $state(fixed);
 	let failed = $state(false);
 
 	let doc: PDFDocumentProxy | null = null;
@@ -85,6 +108,22 @@
 		s.canvas.height = 0;
 	}
 
+	// Where the top of the view is: the page under it and how far down it.
+	let ticking = false;
+	function tellPosition() {
+		if (!onposition || ticking || !scroller) return;
+		ticking = true;
+		requestAnimationFrame(() => {
+			ticking = false;
+			const top = scroller!.scrollTop;
+			let i = 0;
+			while (i + 1 < slots.length && slots[i + 1].el.offsetTop <= top + 1) i++;
+			const el = slots[i]?.el;
+			if (!el) return;
+			onposition?.({ page: i + 1, offset: Math.min(1, Math.max(0, (top - el.offsetTop) / Math.max(1, el.offsetHeight))) });
+		});
+	}
+
 	function redrawVisible() {
 		layout();
 		slots.forEach((s, i) => s.visible && draw(i));
@@ -103,6 +142,7 @@
 	}
 
 	function toggleFull() {
+		if (fixed) return onclose?.();
 		full = !full;
 		// The layout changes size: lay pages out again once it has.
 		requestAnimationFrame(redrawVisible);
@@ -166,6 +206,9 @@
 					observer.observe(s.el);
 					pageObserver.observe(s.el);
 				}
+				// Back where reading stopped.
+				const at = start && slots[Math.min(slots.length, Math.max(1, start.page)) - 1];
+				if (at && scroller) scroller.scrollTop = at.el.offsetTop + (start?.offset ?? 0) * at.el.offsetHeight;
 			} catch (e) {
 				console.error(e);
 				failed = true;
@@ -200,7 +243,7 @@
 			<button type="button" onclick={toggleFull} aria-label={t(locale, full ? 'pdf.exitFull' : 'pdf.full')}>{full ? '✕' : '⛶'}</button>
 		</span>
 	</div>
-	<div class="scroller" bind:this={scroller}>
+	<div class="scroller" bind:this={scroller} onscroll={tellPosition}>
 		{#if failed}
 			<p class="muted msg">{t(locale, 'pdf.error')} <a href={src} download>{t(locale, 'pdf.download')}</a></p>
 		{:else if !pageCount}
@@ -208,10 +251,12 @@
 		{/if}
 		<div class="pages-list" bind:this={pagesEl}></div>
 	</div>
+	{#if children}<div class="overlay">{@render children()}</div>{/if}
 </div>
 
 <style>
 	.viewer {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		height: 75vh;
@@ -264,7 +309,16 @@
 		font-size: 13px;
 		min-width: 56px;
 	}
+	.overlay {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.overlay > :global(*) {
+		pointer-events: auto;
+	}
 	.scroller {
+		position: relative;
 		flex: 1;
 		overflow: auto;
 		-webkit-overflow-scrolling: touch;

@@ -53,10 +53,17 @@ suspend fun downloadMedia(context: Context, path: String, ext: String): File = w
 
 /**
  * PDF d'un patron, page par page (rendu Android, sans bibliothèque) :
- * défilement vertical, pincer pour zoomer.
+ * défilement vertical, pincer pour zoomer. En mode atelier, [start] (page à
+ * partir de 1, fraction de la page) reprend la lecture où elle s'était
+ * arrêtée, et [onPosition] reçoit la nouvelle place quand on fait défiler.
  */
 @Composable
-fun PdfPages(path: String, modifier: Modifier = Modifier) {
+fun PdfPages(
+    path: String,
+    modifier: Modifier = Modifier,
+    start: Pair<Int, Float>? = null,
+    onPosition: ((Int, Float) -> Unit)? = null,
+) {
     val context = LocalContext.current
     var renderer by remember(path) { mutableStateOf<PdfRenderer?>(null) }
     var error by remember(path) { mutableStateOf<String?>(null) }
@@ -82,6 +89,20 @@ fun PdfPages(path: String, modifier: Modifier = Modifier) {
             var scale by remember { mutableFloatStateOf(1f) }
             var offsetX by remember { mutableFloatStateOf(0f) }
             val state = rememberLazyListState()
+            // Reprise : on va à la page, puis, sa hauteur connue, au bon endroit dedans.
+            LaunchedEffect(r, start) {
+                val (page, frac) = start ?: return@LaunchedEffect
+                val index = (page - 1).coerceIn(0, r.pageCount - 1)
+                state.scrollToItem(index)
+                val h = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: return@LaunchedEffect
+                state.scrollToItem(index, (frac * h).toInt())
+            }
+            if (onPosition != null) LaunchedEffect(r) {
+                snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }.collect { (i, off) ->
+                    val h = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.size ?: return@collect
+                    onPosition(i + 1, (off.toFloat() / h).coerceIn(0f, 1f))
+                }
+            }
             BoxWithConstraints(modifier) {
                 val widthPx = constraints.maxWidth.coerceAtLeast(600)
                 LazyColumn(

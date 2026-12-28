@@ -7,6 +7,9 @@
 	import { statusLabel, STATUS_ORDER, pieceStatusLabel, PIECE_STATUS_ORDER } from '$lib/labels';
 	import { formatDeadline } from '$lib/format';
 	import { t } from '$lib/i18n';
+	import { onMount } from 'svelte';
+	import { formatElapsed, isKeyRow } from '$lib/counters';
+	import { toasts } from '$lib/toast.svelte';
 	let { data } = $props();
 	const p = $derived(data.project);
 	const locale = $derived(data.locale);
@@ -19,6 +22,36 @@
 	const savings = $derived(
 		p.retailPriceCents != null ? (p.retailPriceCents - p.costCents) / 100 : null
 	);
+
+	// The running session's clock, ticking once a second.
+	let now = $state(Date.now());
+	onMount(() => {
+		const id = setInterval(() => (now = Date.now()), 1000);
+		return () => clearInterval(id);
+	});
+	const session = $derived.by(() => {
+		if (!p.sessionStartedAt) return null;
+		const start = new Date(p.sessionStartedAt).getTime();
+		const end = p.sessionPausedAt ? new Date(p.sessionPausedAt).getTime() : now;
+		return {
+			paused: !!p.sessionPausedAt,
+			elapsed: formatElapsed(end - start - p.sessionPausedMs),
+			rows: Math.max(0, p.currentRow - (p.sessionStartRow ?? p.currentRow))
+		};
+	});
+	// After "finish": say what was logged.
+	const sessionDone = () => async ({ result, update }: { result: { type: string; data?: Record<string, unknown> }; update: () => Promise<void> }) => {
+		if (result.type === 'success' && result.data && 'minutes' in result.data) {
+			const minutes = Number(result.data.minutes);
+			toasts.push({
+				kind: minutes ? 'success' : 'info',
+				message: minutes
+					? t(locale, 'session.saved', { rows: Number(result.data.rowsDone), minutes })
+					: t(locale, 'session.tooShort')
+			});
+		}
+		await update();
+	};
 
 	function fmtHours(h: number | null): string {
 		if (h == null) return '—';
@@ -133,6 +166,60 @@
 					{listening ? t(locale, 'projects.detail.micListening') : t(locale, 'projects.detail.micStart')}
 				</button>
 				{#if !readOnly}<a class="focus-link" href={`/projects/${p.id}/focus`}>⛶ {t(locale, 'focus.title')}</a>{/if}
+				{#if data.pdfs.length}<a class="focus-link" href={`/projects/${p.id}/atelier`}>📖 {t(locale, 'workshop.open')}</a>{/if}
+			</div>
+
+			<!-- Secondary counters -->
+			<div class="counters">
+				<h3>{t(locale, 'counters.title')}</h3>
+				{#if data.counters.length}
+					<ul>
+						{#each data.counters as c (c.id)}
+							{@const key = isKeyRow(c.value, c.every)}
+							<li class:key>
+								<span class="c-label">
+									{c.label}
+									{#if c.linked}<span class="badge">{t(locale, 'counters.linkedBadge')}</span>{/if}
+								</span>
+								<strong class="c-value">{c.every ? t(locale, 'counters.of', { n: c.value, every: c.every }) : c.value}</strong>
+								{#if key}<span class="c-key" role="status">{t(locale, 'counters.keyRow')}</span>{/if}
+								{#if !readOnly}
+									<span class="c-btns">
+										<form method="POST" action="?/stepCounter" use:enhance={withFeedback()}>
+											<input type="hidden" name="counterId" value={c.id} /><input type="hidden" name="delta" value="-1" />
+											<button type="submit" aria-label="−1">−</button>
+										</form>
+										<form method="POST" action="?/stepCounter" use:enhance={withFeedback()}>
+											<input type="hidden" name="counterId" value={c.id} /><input type="hidden" name="delta" value="1" />
+											<button type="submit" aria-label="+1">+</button>
+										</form>
+										<form method="POST" action="?/stepCounter" use:enhance={withFeedback()}>
+											<input type="hidden" name="counterId" value={c.id} /><input type="hidden" name="reset" value="1" />
+											<button type="submit" title={t(locale, 'counters.reset')} aria-label={t(locale, 'counters.reset')}>↺</button>
+										</form>
+										<form method="POST" action="?/deleteCounter" use:enhance={withFeedback()}>
+											<input type="hidden" name="counterId" value={c.id} />
+											<button type="submit" title={t(locale, 'counters.delete', { label: c.label })} aria-label={t(locale, 'counters.delete', { label: c.label })}>×</button>
+										</form>
+									</span>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="muted small">{t(locale, 'counters.help')}</p>
+				{/if}
+				{#if !readOnly}
+					<details class="add-counter">
+						<summary>{t(locale, 'counters.add')}</summary>
+						<form method="POST" action="?/addCounter" use:enhance={withFeedback({ success: 'toast.saved' })}>
+							<label>{t(locale, 'counters.label')} <input name="label" required maxlength="120" placeholder={t(locale, 'counters.labelPh')} /></label>
+							<label>{t(locale, 'counters.every')} <input name="every" type="number" min="2" max="999" placeholder={t(locale, 'counters.everyPh')} /></label>
+							<label class="check"><input type="checkbox" name="linked" checked /> {t(locale, 'counters.linked')}</label>
+							<button type="submit" class="btn-primary">{t(locale, 'counters.add')}</button>
+						</form>
+					</details>
+				{/if}
 			</div>
 			{#if voiceMsg}<div class="muted small">{voiceMsg}</div>{/if}
 			<span class="muted small">{t(locale, 'projects.detail.percentDone', { n: p.progressPct })}</span>
@@ -160,6 +247,37 @@
 				</dd>
 				{#if p.deadline}<dt>{t(locale, 'projects.detail.deadline')}</dt><dd>{formatDeadline(locale, p.deadline)}</dd>{/if}
 			</dl>
+			{#if !readOnly}
+				<div class="session" class:running={!!session}>
+					<h3>{t(locale, 'session.title')}</h3>
+					{#if session}
+						<p class="clock" aria-live="off">
+							<strong>{session.elapsed}</strong>
+							<span class="muted small">{session.paused ? t(locale, 'session.paused') + ' · ' : ''}{t(locale, 'session.rows', { n: session.rows })}</span>
+						</p>
+						<div class="session-btns">
+							<form method="POST" action="?/session" use:enhance={withFeedback()}>
+								<input type="hidden" name="do" value="pause" />
+								<button type="submit">{session.paused ? t(locale, 'session.resume') : t(locale, 'session.pause')}</button>
+							</form>
+							<form method="POST" action="?/session" use:enhance={withFeedback({ inner: sessionDone })}>
+								<input type="hidden" name="do" value="finish" />
+								<button type="submit" class="btn-primary">{t(locale, 'session.finish')}</button>
+							</form>
+							<form method="POST" action="?/session" use:enhance={withFeedback()}>
+								<input type="hidden" name="do" value="cancel" />
+								<button type="submit" class="link">{t(locale, 'session.cancel')}</button>
+							</form>
+						</div>
+					{:else}
+						<p class="muted small">{t(locale, 'session.help')}</p>
+						<form method="POST" action="?/session" use:enhance={withFeedback()}>
+							<input type="hidden" name="do" value="start" />
+							<button type="submit" class="btn-primary">▶ {t(locale, 'session.start')}</button>
+						</form>
+					{/if}
+				</div>
+			{/if}
 			<form
 				method="POST"
 				action="?/logPace"
@@ -789,5 +907,91 @@
 		border: 1px solid var(--hair);
 		font-weight: 600;
 		text-decoration: none;
+	}
+	.counters,
+	.session {
+		margin-top: 1rem;
+		display: grid;
+		gap: 0.5rem;
+	}
+	.counters h3,
+	.session h3 {
+		margin: 0;
+		font-size: 1rem;
+	}
+	.counters ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.4rem;
+	}
+	.counters li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 0.7rem;
+		border-radius: 12px;
+		background: var(--fill);
+	}
+	.counters li.key {
+		background: color-mix(in srgb, var(--gold2, #e8a552) 30%, transparent);
+		outline: 2px solid color-mix(in srgb, var(--gold2, #e8a552) 70%, transparent);
+	}
+	.c-label {
+		flex: 1;
+		font-weight: 600;
+	}
+	.c-value {
+		font-variant-numeric: tabular-nums;
+	}
+	.c-key {
+		font-weight: 700;
+	}
+	.c-btns {
+		display: flex;
+		gap: 0.25rem;
+	}
+	.c-btns button {
+		min-width: 40px;
+		min-height: 40px;
+		padding: 0;
+	}
+	.badge {
+		font-size: 0.75rem;
+		font-weight: 600;
+		padding: 0.05rem 0.45rem;
+		border-radius: 999px;
+		background: var(--accent-soft);
+		margin-left: 0.3rem;
+	}
+	.add-counter form {
+		display: grid;
+		gap: 0.5rem;
+		margin-top: 0.5rem;
+	}
+	.session .clock {
+		margin: 0;
+		display: flex;
+		align-items: baseline;
+		gap: 0.6rem;
+		flex-wrap: wrap;
+	}
+	.session .clock strong {
+		font-family: var(--display);
+		font-weight: 400;
+		font-size: 2.2rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.session-btns {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	.session-btns .link {
+		background: none;
+		border: none;
+		text-decoration: underline;
 	}
 </style>

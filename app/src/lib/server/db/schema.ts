@@ -379,13 +379,55 @@ export const projects = pgTable(
 		notes: text('notes'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-		finishedAt: timestamp('finished_at', { withTimezone: true })
+		finishedAt: timestamp('finished_at', { withTimezone: true }),
+		// The work session under way, if any (start / pause / finish): kept on
+		// the server so it can start on the phone and end on the computer.
+		// Finishing it writes a pace_logs row (rows since the start, minutes
+		// worked without the pauses).
+		sessionStartedAt: timestamp('session_started_at', { withTimezone: true }),
+		sessionStartRow: integer('session_start_row'),
+		sessionPausedAt: timestamp('session_paused_at', { withTimezone: true }),
+		sessionPausedMs: integer('session_paused_ms').notNull().default(0)
 	},
 	(t) => ({
 		ownerIdx: index('projects_owner_idx').on(t.ownerId),
 		statusIdx: index('projects_status_idx').on(t.status)
 	})
 );
+
+// Secondary counters of a project ("increase every 6 rows", "cable repeat
+// over 8 rows"). `every` makes it cycle 1..N; `linked` moves it with the
+// main row counter, so the key rows come round on their own.
+export const projectCounters = pgTable(
+	'project_counters',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		projectId: uuid('project_id')
+			.notNull()
+			.references(() => projects.id, { onDelete: 'cascade' }),
+		label: varchar('label', { length: 120 }).notNull(),
+		value: integer('value').notNull().default(0),
+		every: integer('every'),
+		linked: boolean('linked').notNull().default(false),
+		position: integer('position').notNull().default(0),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => ({ projectIdx: index('project_counters_project_idx').on(t.projectId) })
+);
+
+// Where the pattern is being read in workshop mode: the file, the page and
+// how far down it, and the line ruler (a fraction of the reader's height).
+export const projectReading = pgTable('project_reading', {
+	projectId: uuid('project_id')
+		.primaryKey()
+		.references(() => projects.id, { onDelete: 'cascade' }),
+	fileId: uuid('file_id').references(() => patternFiles.id, { onDelete: 'set null' }),
+	page: integer('page').notNull().default(1),
+	pageOffset: real('page_offset').notNull().default(0),
+	rulerY: real('ruler_y').notNull().default(0.4),
+	rulerOn: boolean('ruler_on').notNull().default(true),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+});
 
 // Couture pieces go through a cut/sew stage; 'completed' below is derived
 // from this reaching 'fini' rather than toggled directly.
@@ -719,6 +761,7 @@ export type EmbroideryDesign = typeof embroideryDesigns.$inferSelect;
 export type Yarn = typeof yarns.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type ProjectYarn = typeof projectYarns.$inferSelect;
+export type ProjectCounter = typeof projectCounters.$inferSelect;
 export type ProjectFabric = typeof projectFabrics.$inferSelect;
 export type ProjectStatus = (typeof projectStatus.enumValues)[number];
 export type Craft = (typeof craft.enumValues)[number];

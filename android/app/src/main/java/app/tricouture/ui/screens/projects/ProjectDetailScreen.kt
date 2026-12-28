@@ -74,7 +74,11 @@ fun ProjectDetailScreen(id: String) {
                     }
                 }
                 // La couture avance par pièces (à couper, cousue…), pas par rangs.
-                if (d.obj("pattern")?.str("craft") != "couture") Counter(page, proj, readOnly, toast)
+                if (d.obj("pattern")?.str("craft") != "couture") {
+                    Counter(page, proj, readOnly, toast, hasPdf = d.objs("pdfs").isNotEmpty())
+                    Counters(page, d, readOnly, toast)
+                }
+                if (!readOnly) WorkSession(page, proj, toast)
                 Pace(page, proj, d, readOnly, toast)
                 if (d.obj("pattern") != null && d.objs("pieces").isNotEmpty()) Pieces(page, d, readOnly, toast)
                 if (!readOnly) Details(page, proj, toast)
@@ -100,7 +104,7 @@ fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Counter(page: PageModel, p: JsonObject, readOnly: Boolean, toast: (String) -> Unit) {
+private fun Counter(page: PageModel, p: JsonObject, readOnly: Boolean, toast: (String) -> Unit, hasPdf: Boolean = false) {
     var heard by remember { mutableStateOf<String?>(null) }
     fun step(delta: Int) {
         // Affichage immédiat, le site confirme ensuite.
@@ -139,9 +143,117 @@ private fun Counter(page: PageModel, p: JsonObject, readOnly: Boolean, toast: (S
             val nav = LocalNav.current
             FilledTonalButton(onClick = { nav.navigate("project/${p.str("id")}/focus") }) { Text(tr("app.focus.open")) }
         }
+        if (hasPdf) {
+            val nav = LocalNav.current
+            OutlinedButton(onClick = { nav.navigate("project/${p.str("id")}/atelier") }) { Text("📖 " + tr("workshop.open")) }
+        }
         heard?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text(tr("projects.detail.percentDone", "n" to pct), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Compteurs secondaires : liés au principal, ils avancent seuls et signalent les rangs clés. */
+@Composable
+private fun Counters(page: PageModel, d: JsonObject, readOnly: Boolean, toast: (String) -> Unit) {
+    val counters = d.objs("counters")
+    var label by remember { mutableStateOf("") }
+    var every by remember { mutableStateOf("") }
+    var linked by remember { mutableStateOf(true) }
+    var adding by remember { mutableStateOf(false) }
+    fun step(c: JsonObject, delta: Int?) {
+        val id = c.str("id").orEmpty()
+        page.patch { data ->
+            data.objs("counters").firstOrNull { it.str("id") == id }?.let {
+                it.addProperty("value", if (delta == null) 0 else stepCounter(it.int("value") ?: 0, delta, it.int("every")))
+            }
+        }
+        page.submit(action = "stepCounter", onError = toast,
+            fields = listOf("counterId" to id) + if (delta == null) listOf("reset" to "1") else listOf("delta" to delta.toString()))
+    }
+    SectionCard(tr("counters.title")) {
+        if (counters.isEmpty()) Text(tr("counters.help"), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for (c in counters) {
+            val value = c.int("value") ?: 0
+            val cycle = c.int("every")
+            val key = isKeyRow(value, cycle)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (key) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(c.str("label").orEmpty() + if (c.bool("linked")) " · " + tr("counters.linkedBadge") else "",
+                            Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        Text(if (cycle != null) tr("counters.of", "n" to value, "every" to cycle) else "$value",
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    if (key) Text(tr("counters.keyRow"), fontWeight = FontWeight.Bold)
+                    if (!readOnly) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { step(c, -1) }) { Text("−") }
+                        OutlinedButton(onClick = { step(c, 1) }) { Text("+") }
+                        TextButton(onClick = { step(c, null) }) { Text(tr("counters.reset")) }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = {
+                            page.submit(action = "deleteCounter", fields = listOf("counterId" to c.str("id").orEmpty()), onError = toast)
+                        }) { Text("×") }
+                    }
+                }
+            }
+        }
+        if (!readOnly) {
+            if (!adding) TextButton(onClick = { adding = true }) { Text("+ " + tr("counters.add")) }
+            else {
+                OutlinedTextField(label, { label = it }, label = { Text(tr("counters.label")) },
+                    placeholder = { Text(tr("counters.labelPh")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(every, { every = it.filter(Char::isDigit).take(3) }, label = { Text(tr("counters.every")) },
+                    placeholder = { Text(tr("counters.everyPh")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(linked, { linked = it }); Text(tr("counters.linked"))
+                }
+                Button(onClick = {
+                    page.submit(action = "addCounter", onError = toast, fields = listOf(
+                        "label" to label, "every" to every, "linked" to if (linked) "on" else "",
+                    )) { if (it.ok) { label = ""; every = ""; adding = false } }
+                }, enabled = label.isNotBlank()) { Text(tr("counters.add")) }
+            }
+        }
+    }
+}
+
+/** Session de travail : démarrer, pause, terminer ; les rangs et le temps sont notés seuls. */
+@Composable
+private fun WorkSession(page: PageModel, p: JsonObject, toast: (String) -> Unit) {
+    val started = p.str("sessionStartedAt")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+    val paused = p.str("sessionPausedAt")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+    val pausedMs = (p.int("sessionPausedMs") ?: 0).toLong()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(started, paused) {
+        while (started != null && paused == null) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
+    }
+    fun send(what: String) = page.submit(action = "session", fields = listOf("do" to what), onError = toast) { res ->
+        if (what == "finish" && res is ActionResult.Success) {
+            val minutes = res.data.int("minutes") ?: 0
+            toast(if (minutes > 0) t("session.saved", "rows" to (res.data.int("rowsDone") ?: 0), "minutes" to minutes) else t("session.tooShort"))
+        }
+    }
+    SectionCard(tr("session.title")) {
+        if (started == null) {
+            Text(tr("session.help"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = { send("start") }) { Text("▶ " + tr("session.start")) }
+        } else {
+            val rows = maxOf(0, (p.int("currentRow") ?: 0) - (p.int("sessionStartRow") ?: 0))
+            Text(formatElapsed((paused ?: now) - started - pausedMs), style = MaterialTheme.typography.displaySmall)
+            Text((if (paused != null) tr("session.paused") + " · " else "") + tr("session.rows", "n" to rows),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { send("pause") }) { Text(tr(if (paused != null) "session.resume" else "session.pause")) }
+                Button(onClick = { send("finish") }) { Text(tr("session.finish")) }
+                TextButton(onClick = { send("cancel") }) { Text(tr("session.cancel")) }
+            }
+        }
     }
 }
 
