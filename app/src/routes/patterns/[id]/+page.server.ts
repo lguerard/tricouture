@@ -2,7 +2,8 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { and, asc, eq, or } from 'drizzle-orm';
 import { notAdventSecret } from '$lib/server/access';
 import { db } from '$lib/server/db';
-import { patterns, patternFiles, patternPieces, users } from '$lib/server/db/schema';
+import { patterns, patternFiles, patternPieces, users, yarns } from '$lib/server/db/schema';
+import { fitOf, patternWeight } from '$lib/matching';
 import { getAllVisibleTags } from '$lib/server/patternTags';
 import { getTagColorOverrides } from '$lib/server/tagColorOverrides';
 import { assignTagColors } from '$lib/tagColor';
@@ -55,7 +56,34 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const tagColors = assignTagColors(allTags, await getTagColorOverrides(uid));
 
 	const isOwner = row.pattern.ownerId === uid;
-	return { pattern: row.pattern, files, pieces, isOwner, ownerName: row.ownerName, tagColors };
+
+	// The account's own stash yarn that fits: same weight and enough meters
+	// first, then too little, then the next weight.
+	const order = { yes: 0, short: 1, close: 2 } as const;
+	const stash = row.pattern.craft === 'couture' ? [] : await db.select().from(yarns).where(eq(yarns.ownerId, uid));
+	const fits = stash
+		.map((y) => ({ y, f: fitOf(row.pattern, y) }))
+		.filter((x): x is { y: typeof x.y; f: NonNullable<typeof x.f> } => !!x.f)
+		.sort((a, b) => order[a.f.fit] - order[b.f.fit] || (b.f.meters ?? 0) - (a.f.meters ?? 0))
+		.slice(0, 12)
+		.map(({ y, f }) => ({
+			id: y.id,
+			label: [y.brand, y.name, y.colorway].filter(Boolean).join(' · '),
+			colorHex: y.colorHex,
+			weight: y.weightCategory,
+			meters: f.meters,
+			fit: f.fit
+		}));
+	return {
+		pattern: row.pattern,
+		files,
+		pieces,
+		isOwner,
+		ownerName: row.ownerName,
+		tagColors,
+		weight: patternWeight(row.pattern),
+		fits
+	};
 };
 
 export const actions: Actions = {

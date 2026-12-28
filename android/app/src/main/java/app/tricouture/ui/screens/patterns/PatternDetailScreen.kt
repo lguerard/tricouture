@@ -7,6 +7,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -81,6 +84,10 @@ fun PatternDetailScreen(id: String) {
                 Header(page, pat, data, owner, ai, toast)
                 CoverSection(page, pat, owner, toast)
                 Facts(pat)
+                if (pat.str("craft") != "couture") {
+                    StashFits(data, pat)
+                    GaugeCalc(pat)
+                }
                 FilesSection(page, data, owner, toast)
                 PiecesSection(page, pat, data, owner, ai, toast)
                 if (ai) AssistantCard(
@@ -222,6 +229,76 @@ private fun Facts(p: JsonObject) {
 }
 
 /** 12.0 → "12", 12.5 → "12.5". */
+/** Les laines du stock qui conviennent : bonne grosseur et assez de mètres d'abord. */
+@Composable
+private fun StashFits(data: JsonObject, p: JsonObject) {
+    val fits = data.objs("fits")
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("match.title"), style = MaterialTheme.typography.titleMedium)
+            data.str("weight")?.let { w ->
+                Text(tr(if (p.has("yarnWeight")) "match.weight" else "match.weightGuess", "w" to w) +
+                    (p.int("yardageRequired")?.let { " · " + tr("match.need", "n" to it) } ?: ""),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (fits.isEmpty()) Text(tr("match.none"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            for (y in fits) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                y.str("colorHex")?.let { Box(Modifier.size(14.dp).clip(CircleShape).background(hexColor(it))) }
+                Column(Modifier.weight(1f)) {
+                    Text(y.str("label")?.ifBlank { null } ?: "—", maxLines = 1)
+                    Text(listOfNotNull(y.str("weight"), y.int("meters")?.let { tr("match.meters", "n" to it) }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val fit = y.str("fit").orEmpty()
+                val cs = MaterialTheme.colorScheme
+                Surface(shape = RoundedCornerShape(50), color = when (fit) {
+                    "yes" -> cs.primaryContainer
+                    "short" -> cs.errorContainer
+                    else -> cs.tertiaryContainer
+                }) { Text(tr("match.$fit"), Modifier.padding(horizontal = 10.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium) }
+            }
+        }
+    }
+}
+
+/** Calcul d'échantillon : mon échantillon contre celui du patron. */
+@Composable
+private fun GaugeCalc(p: JsonObject) {
+    val theirSt = p.double("gaugeStitches")
+    val theirRows = p.double("gaugeRows")
+    var mySt by remember { mutableStateOf("") }
+    var myRows by remember { mutableStateOf("") }
+    var count by remember { mutableStateOf("") }
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("gauge.title"), style = MaterialTheme.typography.titleMedium)
+            if (theirSt == null && theirRows == null) { Text(tr("gauge.noGauge"), color = MaterialTheme.colorScheme.onSurfaceVariant); return@Column }
+            Text(tr("gauge.help"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(mySt, { mySt = it }, label = { Text(tr("gauge.mineStitches")) }, singleLine = true, modifier = Modifier.weight(1f),
+                    placeholder = { Text(theirSt?.let(::num) ?: "") })
+                OutlinedTextField(myRows, { myRows = it }, label = { Text(tr("gauge.mineRows")) }, singleLine = true, modifier = Modifier.weight(1f),
+                    placeholder = { Text(theirRows?.let(::num) ?: "") })
+            }
+            OutlinedTextField(count, { count = it.filter(Char::isDigit) }, label = { Text(tr("gauge.count")) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(), placeholder = { Text("100") })
+            val ms = mySt.replace(',', '.').toDoubleOrNull()
+            val mr = myRows.replace(',', '.').toDoubleOrNull()
+            val n = count.toIntOrNull()
+            if (ms != null && theirSt != null) {
+                val pct = sizeChangePct(theirSt, ms)
+                Text(when {
+                    pct > 0 -> tr("gauge.bigger", "n" to pct)
+                    pct < 0 -> tr("gauge.smaller", "n" to -pct)
+                    else -> tr("gauge.same")
+                })
+                if (n != null) Text(tr("gauge.castOn", "n" to adjustCount(n, theirSt, ms)), fontWeight = FontWeight.Bold)
+            }
+            if (mr != null && theirRows != null && n != null) Text(tr("gauge.knitRows", "n" to adjustCount(n, theirRows, mr)), fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
 fun num(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
 
 @Composable

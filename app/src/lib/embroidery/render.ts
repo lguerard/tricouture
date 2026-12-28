@@ -5,7 +5,17 @@ import { PEC_THREADS, threadHex } from './threads';
 const hexByIndex = new Map(PEC_THREADS.map((th) => [th.index, threadHex(th)]));
 
 // `scale` is canvas pixels per 0.1 mm; (ox, oy) is where design (0, 0) lands.
-export function drawStitches(ctx: CanvasRenderingContext2D, commands: Command[], threads: number[], scale: number, ox: number, oy: number) {
+// `upTo` draws only the first stitches (the sewing simulation); the result
+// says which thread block it stopped in.
+export function drawStitches(
+	ctx: CanvasRenderingContext2D,
+	commands: Command[],
+	threads: number[],
+	scale: number,
+	ox: number,
+	oy: number,
+	upTo = Infinity
+): { block: number; stitches: number } {
 	ctx.save();
 	ctx.translate(ox, oy);
 	ctx.scale(scale, scale);
@@ -20,8 +30,11 @@ export function drawStitches(ctx: CanvasRenderingContext2D, commands: Command[],
 		ctx.beginPath();
 	};
 	ctx.beginPath();
+	let sewn = 0;
 	for (const c of commands) {
 		if (c.kind === 'stitch') {
+			if (sewn >= upTo) break;
+			sewn++;
 			if (prev) ctx.lineTo(c.x, c.y);
 			else ctx.moveTo(c.x, c.y);
 			prev = true;
@@ -35,6 +48,14 @@ export function drawStitches(ctx: CanvasRenderingContext2D, commands: Command[],
 	}
 	stroke();
 	ctx.restore();
+	return { block, stitches: sewn };
+}
+
+// How many stitches a design has (the simulation's length).
+export function stitchTotal(commands: Command[]): number {
+	let n = 0;
+	for (const c of commands) if (c.kind === 'stitch') n++;
+	return n;
 }
 
 // A square picture of the design alone (transparent around it), for the

@@ -302,6 +302,20 @@
 			</form>
 		</section>
 
+		{#if data.patches.length}
+			<section class="card patches">
+				<h2>{t(locale, 'embroidery.forProject')}</h2>
+				<div class="patch-row">
+					{#each data.patches as d (d.id)}
+						<a href={d.source === 'import' ? '/embroidery' : `/embroidery?edit=${d.id}`} class="patch">
+							<img src={mediaUrl(d.previewPath, 200)} alt="" loading="lazy" />
+							<span>{d.title}</span>
+						</a>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
 		<!-- Pieces (from the linked pattern, per-project progress) -->
 		{#if data.pattern && data.pieces.length > 0}
 			<section class="card pieces">
@@ -430,6 +444,11 @@
 				<div class="field">
 					<label for="notes">{t(locale, 'projects.detail.notes')}</label>
 					<textarea id="notes" name="notes" rows="3">{p.notes ?? ''}</textarea>
+				</div>
+				<div class="field">
+					<label for="care">{t(locale, 'label.care')}</label>
+					<textarea id="care" name="careInstructions" rows="2" placeholder={t(locale, 'label.carePh')}>{p.careInstructions ?? ''}</textarea>
+					<a class="muted small" href={`/projects/${p.id}/etiquette`}>🏷️ {t(locale, 'label.open')}</a>
 				</div>
 				<input type="hidden" name="timeSpentMinutes" value={p.timeSpentMinutes} />
 				<button class="btn-primary" type="submit">{t(locale, 'projects.detail.save')}</button>
@@ -993,5 +1012,24 @@
 		background: none;
 		border: none;
 		text-decoration: underline;
+	}
+	.patch-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.8rem;
+	}
+	.patch {
+		display: grid;
+		gap: 0.3rem;
+		width: 7rem;
+		text-decoration: none;
+		font-size: 0.85rem;
+	}
+	.patch img {
+		width: 7rem;
+		height: 7rem;
+		object-fit: contain;
+		border-radius: 12px;
+		background: var(--fill);
 	}
 </style>

@@ -83,6 +83,7 @@ fun ProjectDetailScreen(id: String) {
                 if (d.obj("pattern") != null && d.objs("pieces").isNotEmpty()) Pieces(page, d, readOnly, toast)
                 if (!readOnly) Details(page, proj, toast)
                 Materials(page, d, readOnly, toast)
+                Patches(d)
                 Photos(page, proj, d, readOnly, toast)
                 if (isOwner) Sharing(page, d, toast)
             }
@@ -150,6 +151,25 @@ private fun Counter(page: PageModel, p: JsonObject, readOnly: Boolean, toast: (S
         heard?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text(tr("projects.detail.percentDone", "n" to pct), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Les écussons brodés liés au projet (depuis la bibliothèque d'écussons). */
+@Composable
+private fun Patches(d: JsonObject) {
+    val patches = d.objs("patches")
+    if (patches.isEmpty()) return
+    SectionCard(tr("embroidery.forProject")) {
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(patches.size) { i ->
+                val e = patches[i]
+                Column(Modifier.width(96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MediaImage(e.str("previewPath"), Modifier.size(96.dp).clip(RoundedCornerShape(12.dp)), width = 200, placeholder = "🪡",
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    Text(e.str("title").orEmpty(), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                }
+            }
+        }
     }
 }
 
@@ -353,6 +373,7 @@ private fun Details(page: PageModel, p: JsonObject, toast: (String) -> Unit) {
     var retail by remember(key) { mutableStateOf(p.long("retailPriceCents")?.let { String.format(Locale.ROOT, "%.2f", it / 100.0) }.orEmpty()) }
     var location by remember(key) { mutableStateOf(p.str("location").orEmpty()) }
     var notes by remember(key) { mutableStateOf(p.str("notes").orEmpty()) }
+    var care by remember(key) { mutableStateOf(p.str("careInstructions").orEmpty()) }
     SectionCard(tr("projects.detail.detailsTitle")) {
         SelectField(tr("projects.detail.column"), status, PROJECT_STATUSES.map { it to statusLabel(it) }, { status = it }, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -370,10 +391,14 @@ private fun Details(page: PageModel, p: JsonObject, toast: (String) -> Unit) {
         OutlinedTextField(location, { location = it }, label = { Text(tr("projects.detail.location")) }, singleLine = true,
             modifier = Modifier.fillMaxWidth())
         OutlinedTextField(notes, { notes = it }, label = { Text(tr("projects.detail.notes")) }, minLines = 3, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(care, { care = it }, label = { Text(tr("label.care")) }, placeholder = { Text(tr("label.carePh")) },
+            minLines = 2, modifier = Modifier.fillMaxWidth())
+        val nav = LocalNav.current
+        TextButton(onClick = { nav.navigate("project/${p.str("id")}/etiquette") }) { Text("🏷️ " + tr("label.open")) }
         Button(onClick = {
             page.submit(action = "update", fields = listOf(
                 "status" to status, "progressPct" to progress, "totalRows" to totalRows, "deadline" to deadline,
-                "cost" to cost, "retail" to retail, "location" to location, "notes" to notes,
+                "cost" to cost, "retail" to retail, "location" to location, "notes" to notes, "careInstructions" to care,
                 "timeSpentMinutes" to (p.int("timeSpentMinutes") ?: 0).toString(),
             ), onError = toast) { if (it.ok) toast(t("app.saved")) }
         }) { Text(tr("projects.detail.save")) }

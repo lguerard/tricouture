@@ -1,7 +1,8 @@
-import { and, or, eq, desc, isNull, sql } from 'drizzle-orm';
+import { and, or, eq, desc, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { fitOf } from '$lib/matching';
 import { notAdventSecret } from '$lib/server/access';
 import { db } from '$lib/server/db';
-import { patterns, patternFiles, users, type Craft } from '$lib/server/db/schema';
+import { patterns, patternFiles, users, yarns, type Craft } from '$lib/server/db/schema';
 import { getAllVisibleTags } from '$lib/server/patternTags';
 import { getTagColorOverrides } from '$lib/server/tagColorOverrides';
 import { assignTagColors } from '$lib/tagColor';
@@ -16,6 +17,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const craftFilter: Craft | '' = rawCraft === 'couture' || rawCraft === 'tricot' || rawCraft === 'crochet' ? rawCraft : '';
 	const scope = url.searchParams.get('scope') ?? ''; // '', 'mine', 'shared'
 	const tagFilter = (url.searchParams.get('tag') ?? '').trim();
+	const feasible = url.searchParams.get('feasible') === '1';
 	const pageNum = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
 
 	// Visible: own patterns + those shared by others.
@@ -43,6 +45,21 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				)
 			)`
 		);
+	}
+
+	// "Doable with my stash": a yarn of the account fits (right weight, enough
+	// meters). Worked out here, before paging, over the patterns the filters
+	// keep (a family library is a few hundred patterns at most).
+	if (feasible) {
+		const [candidates, stash] = await Promise.all([
+			db
+				.select({ id: patterns.id, yarnWeight: patterns.yarnWeight, gaugeStitches: patterns.gaugeStitches, yardageRequired: patterns.yardageRequired })
+				.from(patterns)
+				.where(and(...conds, ne(patterns.craft, 'couture'))),
+			db.select({ weightCategory: yarns.weightCategory, yardsPerSkein: yarns.yardsPerSkein, skeins: yarns.skeins }).from(yarns).where(eq(yarns.ownerId, uid))
+		]);
+		const ok = candidates.filter((p) => stash.some((y) => fitOf(p, y)?.fit === 'yes')).map((p) => p.id);
+		conds.push(ok.length ? inArray(patterns.id, ok) : sql`false`);
 	}
 
 	// Distinct tags across everything visible to the user, for the filter dropdown --
@@ -110,6 +127,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		craftFilter,
 		scope,
 		tagFilter,
+		feasible,
 		allTags,
 		tagColors,
 		pageNum,
