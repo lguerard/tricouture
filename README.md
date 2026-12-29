@@ -351,9 +351,9 @@ Les rappels (échéances de projets, portes du calendrier de l'Avent) sont
 programmés par l'app elle-même sur le téléphone, à partir de ce que le serveur
 lui renvoie.
 
-L'icône (app et site) est l'emoji 🪡 de [Noto Emoji](https://github.com/googlefonts/noto-emoji)
-(Google, licence Apache 2.0) : `android/app/src/main/res/mipmap-*` et
-`app/static/` (`favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`).
+L'icône (app et site) est une illustration peinte (aiguille et fil torsadé), avec
+déclinaison adaptative Material You : `android/app/src/main/res/mipmap-*` et
+`app/static/` (`favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`).
 
 ---
 
@@ -437,5 +437,4 @@ Chaque **push sur `main`** déclenche le workflow *Release* :
 
 ## Licence
 
-[MIT](LICENSE). L'icône garde sa propre licence (Noto Emoji, Apache 2.0,
-voir [Application Android](#application-android)).
+[MIT](LICENSE).
