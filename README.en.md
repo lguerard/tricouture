@@ -328,9 +328,9 @@ remembers it.
 Reminders (project due dates, Advent calendar doors) are scheduled by the app
 itself on the phone, from what the server sends it.
 
-The icon (app and website) is the 🪡 emoji from [Noto Emoji](https://github.com/googlefonts/noto-emoji)
-(Google, Apache 2.0 license): `android/app/src/main/res/mipmap-*` and
-`app/static/` (`favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`).
+The icon (app and website) is a painted illustration (needle and twisted yarn), with an
+adaptive Material You monochrome layer: `android/app/src/main/res/mipmap-*` and
+`app/static/` (`favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`).
 
 ---
 
@@ -413,5 +413,4 @@ Every **push to `main`** triggers the *Release* workflow:
 
 ## License
 
-[MIT](LICENSE). The icon keeps its own license (Noto Emoji, Apache 2.0, see
-[Android app](#android-app)).
+[MIT](LICENSE).
